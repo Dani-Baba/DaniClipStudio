@@ -8,14 +8,17 @@ from sqlmodel import SQLModel
 from app.database import engine
 
 from app.models.project import Project
+from app.models.project_generation_settings import ProjectGenerationSettings
 from app.models.processing_job import ProcessingJob
 from app.models.generated_clip import GeneratedClip
 from app.models.app_settings import AppSettings
 
 from app.routers.projects import router as projects_router
+from app.routers.project_settings import router as project_settings_router
 from app.routers.processing_jobs import router as processing_jobs_router
 from app.routers.generated_clips import router as generated_clips_router
 from app.routers.app_settings import router as app_settings_router
+from app.routers.source_intake import router as source_intake_router
 
 from app.services.backup_service import (
     ensure_recent_automatic_backup,
@@ -72,9 +75,11 @@ app = FastAPI(
 
 
 app.include_router(projects_router)
+app.include_router(project_settings_router)
 app.include_router(processing_jobs_router)
 app.include_router(generated_clips_router)
 app.include_router(app_settings_router)
+app.include_router(source_intake_router)
 
 
 @app.get("/")
