@@ -3,9 +3,10 @@ from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import text
 from sqlmodel import Session, select
 
-from app.database import get_session
+from app.database import engine, get_session
 from app.models.project import Project
 
 
@@ -88,19 +89,127 @@ def update_project(
     "/{project_id}",
     status_code=status.HTTP_204_NO_CONTENT
 )
-def delete_project(
-    project_id: int,
-    session: Session = Depends(get_session)
-):
-    project = session.get(Project, project_id)
+def delete_project(project_id: int):
+    """
+    Safely delete a project and its dependent database records.
 
-    if not project:
-        raise HTTPException(
-            status_code=404,
-            detail="Project not found"
-        )
+    Active jobs are protected.
+    Original and generated video files are never deleted.
+    BEGIN IMMEDIATE prevents a concurrent worker from claiming
+    a queued job while this deletion transaction is running.
+    """
 
-    session.delete(project)
-    session.commit()
+    with engine.connect() as connection:
+        try:
+            # Acquire SQLite write lock before checking job status.
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
 
-    return None
+            project = connection.execute(
+                text(
+                    "SELECT id FROM project WHERE id = :project_id"
+                ),
+                {"project_id": project_id}
+            ).first()
+
+            if not project:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Project not found"
+                )
+
+            active_job = connection.execute(
+                text("""
+                    SELECT id, status
+                    FROM processingjob
+                    WHERE project_id = :project_id
+                    AND status IN ('queued', 'processing')
+                    LIMIT 1
+                """),
+                {"project_id": project_id}
+            ).first()
+
+            if active_job:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        "This project cannot be deleted while a "
+                        f"processing job is {active_job.status}. "
+                        "Wait until processing finishes."
+                    )
+                )
+
+            # 1. Remove editable caption tracks.
+            connection.execute(
+                text("""
+                    DELETE FROM captiontrack
+                    WHERE project_id = :project_id
+                """),
+                {"project_id": project_id}
+            )
+
+            # 2. Remove transcript words before transcripts.
+            connection.execute(
+                text("""
+                    DELETE FROM transcriptword
+                    WHERE transcript_id IN (
+                        SELECT id
+                        FROM originaltranscript
+                        WHERE project_id = :project_id
+                    )
+                """),
+                {"project_id": project_id}
+            )
+
+            # 3. Remove generated clip database records.
+            connection.execute(
+                text("""
+                    DELETE FROM generatedclip
+                    WHERE project_id = :project_id
+                """),
+                {"project_id": project_id}
+            )
+
+            # 4. Remove original transcript records.
+            connection.execute(
+                text("""
+                    DELETE FROM originaltranscript
+                    WHERE project_id = :project_id
+                """),
+                {"project_id": project_id}
+            )
+
+            # 5. Remove project generation settings.
+            connection.execute(
+                text("""
+                    DELETE FROM projectgenerationsettings
+                    WHERE project_id = :project_id
+                """),
+                {"project_id": project_id}
+            )
+
+            # 6. Remove processing job records.
+            connection.execute(
+                text("""
+                    DELETE FROM processingjob
+                    WHERE project_id = :project_id
+                """),
+                {"project_id": project_id}
+            )
+
+            # 7. Remove the project itself.
+            connection.execute(
+                text("""
+                    DELETE FROM project
+                    WHERE id = :project_id
+                """),
+                {"project_id": project_id}
+            )
+
+            # Commit all database changes together.
+            connection.commit()
+
+            return None
+
+        except Exception:
+            connection.rollback()
+            raise

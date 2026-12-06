@@ -1,0 +1,3038 @@
+{
+    "model": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
+    "audio_duration": 189.48,
+    "model_load_seconds": 3.736,
+    "total_chunk_audio_seconds": 191.28,
+    "total_inference_seconds": 35.118,
+    "real_time_factor": 0.185,
+    "total_chunks": 10,
+    "total_tokens": 534,
+    "final_word_count": 241,
+    "chunks": [
+        {
+            "chunk": "chunk_01.wav",
+            "audio_start": 0.0,
+            "audio_end": 19.56,
+            "audio_duration": 19.56,
+            "inference_seconds": 3.485,
+            "tokens": 67,
+            "recognized_words": 29,
+            "retained_words": 29,
+            "transcript": "I'm really tired. What's the time? One o'clock. It's lunch time. Okay, let's go to the chippy. But I don't like fitting tips, and I don't like fried food.",
+            "words": [
+                {
+                    "word": "I'm",
+                    "start": 2.08,
+                    "end": 2.64,
+                    "chunk": 1
+                },
+                {
+                    "word": "really",
+                    "start": 2.64,
+                    "end": 2.88,
+                    "chunk": 1
+                },
+                {
+                    "word": "tired.",
+                    "start": 3.12,
+                    "end": 3.92,
+                    "chunk": 1
+                },
+                {
+                    "word": "What's",
+                    "start": 4.24,
+                    "end": 4.72,
+                    "chunk": 1
+                },
+                {
+                    "word": "the",
+                    "start": 4.72,
+                    "end": 5.04,
+                    "chunk": 1
+                },
+                {
+                    "word": "time?",
+                    "start": 5.04,
+                    "end": 5.28,
+                    "chunk": 1
+                },
+                {
+                    "word": "One",
+                    "start": 7.84,
+                    "end": 8.24,
+                    "chunk": 1
+                },
+                {
+                    "word": "o'clock.",
+                    "start": 8.24,
+                    "end": 9.2,
+                    "chunk": 1
+                },
+                {
+                    "word": "It's",
+                    "start": 9.52,
+                    "end": 9.92,
+                    "chunk": 1
+                },
+                {
+                    "word": "lunch",
+                    "start": 9.92,
+                    "end": 10.4,
+                    "chunk": 1
+                },
+                {
+                    "word": "time.",
+                    "start": 10.4,
+                    "end": 10.56,
+                    "chunk": 1
+                },
+                {
+                    "word": "Okay,",
+                    "start": 11.36,
+                    "end": 11.6,
+                    "chunk": 1
+                },
+                {
+                    "word": "let's",
+                    "start": 12.32,
+                    "end": 12.72,
+                    "chunk": 1
+                },
+                {
+                    "word": "go",
+                    "start": 12.72,
+                    "end": 12.88,
+                    "chunk": 1
+                },
+                {
+                    "word": "to",
+                    "start": 12.88,
+                    "end": 12.96,
+                    "chunk": 1
+                },
+                {
+                    "word": "the",
+                    "start": 12.96,
+                    "end": 13.12,
+                    "chunk": 1
+                },
+                {
+                    "word": "chippy.",
+                    "start": 13.12,
+                    "end": 13.84,
+                    "chunk": 1
+                },
+                {
+                    "word": "But",
+                    "start": 14.56,
+                    "end": 14.8,
+                    "chunk": 1
+                },
+                {
+                    "word": "I",
+                    "start": 14.8,
+                    "end": 15.04,
+                    "chunk": 1
+                },
+                {
+                    "word": "don't",
+                    "start": 15.04,
+                    "end": 15.36,
+                    "chunk": 1
+                },
+                {
+                    "word": "like",
+                    "start": 15.36,
+                    "end": 15.6,
+                    "chunk": 1
+                },
+                {
+                    "word": "fitting",
+                    "start": 15.76,
+                    "end": 16.24,
+                    "chunk": 1
+                },
+                {
+                    "word": "tips,",
+                    "start": 16.32,
+                    "end": 16.96,
+                    "chunk": 1
+                },
+                {
+                    "word": "and",
+                    "start": 17.28,
+                    "end": 17.52,
+                    "chunk": 1
+                },
+                {
+                    "word": "I",
+                    "start": 17.52,
+                    "end": 17.68,
+                    "chunk": 1
+                },
+                {
+                    "word": "don't",
+                    "start": 17.68,
+                    "end": 18.0,
+                    "chunk": 1
+                },
+                {
+                    "word": "like",
+                    "start": 18.0,
+                    "end": 18.24,
+                    "chunk": 1
+                },
+                {
+                    "word": "fried",
+                    "start": 18.4,
+                    "end": 18.8,
+                    "chunk": 1
+                },
+                {
+                    "word": "food.",
+                    "start": 18.8,
+                    "end": 19.2,
+                    "chunk": 1
+                }
+            ]
+        },
+        {
+            "chunk": "chunk_02.wav",
+            "audio_start": 19.36,
+            "audio_end": 40.65,
+            "audio_duration": 21.29,
+            "inference_seconds": 3.72,
+            "tokens": 46,
+            "recognized_words": 22,
+            "retained_words": 22,
+            "transcript": "I want a salad. Don't worry. They've got lots of other things. Oh, okay. Let's go. Good afternoon. What would you like?",
+            "words": [
+                {
+                    "word": "I",
+                    "start": 19.68,
+                    "end": 19.92,
+                    "chunk": 2
+                },
+                {
+                    "word": "want",
+                    "start": 20.08,
+                    "end": 20.24,
+                    "chunk": 2
+                },
+                {
+                    "word": "a",
+                    "start": 20.24,
+                    "end": 20.4,
+                    "chunk": 2
+                },
+                {
+                    "word": "salad.",
+                    "start": 20.4,
+                    "end": 20.96,
+                    "chunk": 2
+                },
+                {
+                    "word": "Don't",
+                    "start": 21.2,
+                    "end": 21.52,
+                    "chunk": 2
+                },
+                {
+                    "word": "worry.",
+                    "start": 21.52,
+                    "end": 21.92,
+                    "chunk": 2
+                },
+                {
+                    "word": "They've",
+                    "start": 22.16,
+                    "end": 22.64,
+                    "chunk": 2
+                },
+                {
+                    "word": "got",
+                    "start": 22.64,
+                    "end": 22.88,
+                    "chunk": 2
+                },
+                {
+                    "word": "lots",
+                    "start": 22.88,
+                    "end": 23.36,
+                    "chunk": 2
+                },
+                {
+                    "word": "of",
+                    "start": 23.36,
+                    "end": 23.6,
+                    "chunk": 2
+                },
+                {
+                    "word": "other",
+                    "start": 23.6,
+                    "end": 23.92,
+                    "chunk": 2
+                },
+                {
+                    "word": "things.",
+                    "start": 23.92,
+                    "end": 24.16,
+                    "chunk": 2
+                },
+                {
+                    "word": "Oh,",
+                    "start": 24.64,
+                    "end": 24.88,
+                    "chunk": 2
+                },
+                {
+                    "word": "okay.",
+                    "start": 25.28,
+                    "end": 25.6,
+                    "chunk": 2
+                },
+                {
+                    "word": "Let's",
+                    "start": 26.24,
+                    "end": 26.96,
+                    "chunk": 2
+                },
+                {
+                    "word": "go.",
+                    "start": 26.96,
+                    "end": 27.28,
+                    "chunk": 2
+                },
+                {
+                    "word": "Good",
+                    "start": 38.0,
+                    "end": 38.4,
+                    "chunk": 2
+                },
+                {
+                    "word": "afternoon.",
+                    "start": 38.4,
+                    "end": 38.96,
+                    "chunk": 2
+                },
+                {
+                    "word": "What",
+                    "start": 39.2,
+                    "end": 39.44,
+                    "chunk": 2
+                },
+                {
+                    "word": "would",
+                    "start": 39.44,
+                    "end": 39.68,
+                    "chunk": 2
+                },
+                {
+                    "word": "you",
+                    "start": 39.68,
+                    "end": 39.84,
+                    "chunk": 2
+                },
+                {
+                    "word": "like?",
+                    "start": 39.84,
+                    "end": 40.08,
+                    "chunk": 2
+                }
+            ]
+        },
+        {
+            "chunk": "chunk_03.wav",
+            "audio_start": 40.45,
+            "audio_end": 60.69,
+            "audio_duration": 20.24,
+            "inference_seconds": 3.922,
+            "tokens": 72,
+            "recognized_words": 37,
+            "retained_words": 37,
+            "transcript": "Can I have a burger and a big bag of chips please? I'd like a sausage in batter and um a small bag of chips please. A sausage in batter. Yuck. Can I have a salad please?",
+            "words": [
+                {
+                    "word": "Can",
+                    "start": 40.69,
+                    "end": 41.01,
+                    "chunk": 3
+                },
+                {
+                    "word": "I",
+                    "start": 41.01,
+                    "end": 41.17,
+                    "chunk": 3
+                },
+                {
+                    "word": "have",
+                    "start": 41.17,
+                    "end": 41.33,
+                    "chunk": 3
+                },
+                {
+                    "word": "a",
+                    "start": 41.33,
+                    "end": 41.49,
+                    "chunk": 3
+                },
+                {
+                    "word": "burger",
+                    "start": 41.49,
+                    "end": 42.05,
+                    "chunk": 3
+                },
+                {
+                    "word": "and",
+                    "start": 42.05,
+                    "end": 42.21,
+                    "chunk": 3
+                },
+                {
+                    "word": "a",
+                    "start": 42.21,
+                    "end": 42.37,
+                    "chunk": 3
+                },
+                {
+                    "word": "big",
+                    "start": 42.37,
+                    "end": 42.61,
+                    "chunk": 3
+                },
+                {
+                    "word": "bag",
+                    "start": 42.61,
+                    "end": 42.85,
+                    "chunk": 3
+                },
+                {
+                    "word": "of",
+                    "start": 42.85,
+                    "end": 43.01,
+                    "chunk": 3
+                },
+                {
+                    "word": "chips",
+                    "start": 43.01,
+                    "end": 43.49,
+                    "chunk": 3
+                },
+                {
+                    "word": "please?",
+                    "start": 43.57,
+                    "end": 44.21,
+                    "chunk": 3
+                },
+                {
+                    "word": "I'd",
+                    "start": 45.17,
+                    "end": 45.65,
+                    "chunk": 3
+                },
+                {
+                    "word": "like",
+                    "start": 45.81,
+                    "end": 46.13,
+                    "chunk": 3
+                },
+                {
+                    "word": "a",
+                    "start": 46.77,
+                    "end": 47.01,
+                    "chunk": 3
+                },
+                {
+                    "word": "sausage",
+                    "start": 47.01,
+                    "end": 47.65,
+                    "chunk": 3
+                },
+                {
+                    "word": "in",
+                    "start": 47.81,
+                    "end": 48.05,
+                    "chunk": 3
+                },
+                {
+                    "word": "batter",
+                    "start": 48.05,
+                    "end": 48.61,
+                    "chunk": 3
+                },
+                {
+                    "word": "and",
+                    "start": 49.25,
+                    "end": 49.57,
+                    "chunk": 3
+                },
+                {
+                    "word": "um",
+                    "start": 50.13,
+                    "end": 50.29,
+                    "chunk": 3
+                },
+                {
+                    "word": "a",
+                    "start": 50.61,
+                    "end": 50.85,
+                    "chunk": 3
+                },
+                {
+                    "word": "small",
+                    "start": 50.85,
+                    "end": 51.25,
+                    "chunk": 3
+                },
+                {
+                    "word": "bag",
+                    "start": 51.25,
+                    "end": 51.49,
+                    "chunk": 3
+                },
+                {
+                    "word": "of",
+                    "start": 51.49,
+                    "end": 51.65,
+                    "chunk": 3
+                },
+                {
+                    "word": "chips",
+                    "start": 51.65,
+                    "end": 52.05,
+                    "chunk": 3
+                },
+                {
+                    "word": "please.",
+                    "start": 52.21,
+                    "end": 52.85,
+                    "chunk": 3
+                },
+                {
+                    "word": "A",
+                    "start": 53.49,
+                    "end": 53.73,
+                    "chunk": 3
+                },
+                {
+                    "word": "sausage",
+                    "start": 53.73,
+                    "end": 54.69,
+                    "chunk": 3
+                },
+                {
+                    "word": "in",
+                    "start": 55.01,
+                    "end": 55.33,
+                    "chunk": 3
+                },
+                {
+                    "word": "batter.",
+                    "start": 55.49,
+                    "end": 55.97,
+                    "chunk": 3
+                },
+                {
+                    "word": "Yuck.",
+                    "start": 56.85,
+                    "end": 57.33,
+                    "chunk": 3
+                },
+                {
+                    "word": "Can",
+                    "start": 58.29,
+                    "end": 58.61,
+                    "chunk": 3
+                },
+                {
+                    "word": "I",
+                    "start": 58.61,
+                    "end": 58.77,
+                    "chunk": 3
+                },
+                {
+                    "word": "have",
+                    "start": 58.77,
+                    "end": 58.93,
+                    "chunk": 3
+                },
+                {
+                    "word": "a",
+                    "start": 58.93,
+                    "end": 59.09,
+                    "chunk": 3
+                },
+                {
+                    "word": "salad",
+                    "start": 59.09,
+                    "end": 59.57,
+                    "chunk": 3
+                },
+                {
+                    "word": "please?",
+                    "start": 59.65,
+                    "end": 60.13,
+                    "chunk": 3
+                }
+            ]
+        },
+        {
+            "chunk": "chunk_04.wav",
+            "audio_start": 60.49,
+            "audio_end": 79.19,
+            "audio_duration": 18.7,
+            "inference_seconds": 3.506,
+            "tokens": 74,
+            "recognized_words": 31,
+            "retained_words": 31,
+            "transcript": "Chips? Scotch egg? Oh, no. No thanks. Just a salad, please. Wait a minute, please. You're number sixty one. What would you like? How much is the sausage and chips, Rosie?",
+            "words": [
+                {
+                    "word": "Chips?",
+                    "start": 61.05,
+                    "end": 61.61,
+                    "chunk": 4
+                },
+                {
+                    "word": "Scotch",
+                    "start": 62.09,
+                    "end": 62.57,
+                    "chunk": 4
+                },
+                {
+                    "word": "egg?",
+                    "start": 62.57,
+                    "end": 62.89,
+                    "chunk": 4
+                },
+                {
+                    "word": "Oh,",
+                    "start": 63.29,
+                    "end": 63.45,
+                    "chunk": 4
+                },
+                {
+                    "word": "no.",
+                    "start": 63.61,
+                    "end": 63.85,
+                    "chunk": 4
+                },
+                {
+                    "word": "No",
+                    "start": 64.33,
+                    "end": 64.57,
+                    "chunk": 4
+                },
+                {
+                    "word": "thanks.",
+                    "start": 64.73,
+                    "end": 65.05,
+                    "chunk": 4
+                },
+                {
+                    "word": "Just",
+                    "start": 65.29,
+                    "end": 65.61,
+                    "chunk": 4
+                },
+                {
+                    "word": "a",
+                    "start": 65.61,
+                    "end": 65.77,
+                    "chunk": 4
+                },
+                {
+                    "word": "salad,",
+                    "start": 65.77,
+                    "end": 66.25,
+                    "chunk": 4
+                },
+                {
+                    "word": "please.",
+                    "start": 66.41,
+                    "end": 66.97,
+                    "chunk": 4
+                },
+                {
+                    "word": "Wait",
+                    "start": 67.53,
+                    "end": 67.93,
+                    "chunk": 4
+                },
+                {
+                    "word": "a",
+                    "start": 67.93,
+                    "end": 68.09,
+                    "chunk": 4
+                },
+                {
+                    "word": "minute,",
+                    "start": 68.09,
+                    "end": 68.33,
+                    "chunk": 4
+                },
+                {
+                    "word": "please.",
+                    "start": 68.49,
+                    "end": 69.21,
+                    "chunk": 4
+                },
+                {
+                    "word": "You're",
+                    "start": 69.53,
+                    "end": 69.93,
+                    "chunk": 4
+                },
+                {
+                    "word": "number",
+                    "start": 69.93,
+                    "end": 70.09,
+                    "chunk": 4
+                },
+                {
+                    "word": "sixty",
+                    "start": 70.41,
+                    "end": 71.05,
+                    "chunk": 4
+                },
+                {
+                    "word": "one.",
+                    "start": 71.05,
+                    "end": 71.29,
+                    "chunk": 4
+                },
+                {
+                    "word": "What",
+                    "start": 73.85,
+                    "end": 74.09,
+                    "chunk": 4
+                },
+                {
+                    "word": "would",
+                    "start": 74.09,
+                    "end": 74.33,
+                    "chunk": 4
+                },
+                {
+                    "word": "you",
+                    "start": 74.33,
+                    "end": 74.57,
+                    "chunk": 4
+                },
+                {
+                    "word": "like?",
+                    "start": 74.57,
+                    "end": 74.89,
+                    "chunk": 4
+                },
+                {
+                    "word": "How",
+                    "start": 76.49,
+                    "end": 76.65,
+                    "chunk": 4
+                },
+                {
+                    "word": "much",
+                    "start": 76.65,
+                    "end": 76.89,
+                    "chunk": 4
+                },
+                {
+                    "word": "is",
+                    "start": 76.89,
+                    "end": 77.05,
+                    "chunk": 4
+                },
+                {
+                    "word": "the",
+                    "start": 77.05,
+                    "end": 77.21,
+                    "chunk": 4
+                },
+                {
+                    "word": "sausage",
+                    "start": 77.21,
+                    "end": 77.69,
+                    "chunk": 4
+                },
+                {
+                    "word": "and",
+                    "start": 77.69,
+                    "end": 77.85,
+                    "chunk": 4
+                },
+                {
+                    "word": "chips,",
+                    "start": 77.85,
+                    "end": 78.17,
+                    "chunk": 4
+                },
+                {
+                    "word": "Rosie?",
+                    "start": 78.25,
+                    "end": 78.81,
+                    "chunk": 4
+                }
+            ]
+        },
+        {
+            "chunk": "chunk_05.wav",
+            "audio_start": 78.99,
+            "audio_end": 98.66,
+            "audio_duration": 19.67,
+            "inference_seconds": 3.52,
+            "tokens": 80,
+            "recognized_words": 35,
+            "retained_words": 35,
+            "transcript": "A sausage is one pound thirty, and the chips are three pounds. So that's four pounds thirty. My burger and chips is six pounds thirty. How much is the salad, Layla? Three pounds thirty five.",
+            "words": [
+                {
+                    "word": "A",
+                    "start": 79.31,
+                    "end": 79.55,
+                    "chunk": 5
+                },
+                {
+                    "word": "sausage",
+                    "start": 79.63,
+                    "end": 80.27,
+                    "chunk": 5
+                },
+                {
+                    "word": "is",
+                    "start": 80.27,
+                    "end": 80.51,
+                    "chunk": 5
+                },
+                {
+                    "word": "one",
+                    "start": 80.51,
+                    "end": 80.67,
+                    "chunk": 5
+                },
+                {
+                    "word": "pound",
+                    "start": 80.83,
+                    "end": 81.15,
+                    "chunk": 5
+                },
+                {
+                    "word": "thirty,",
+                    "start": 81.39,
+                    "end": 81.95,
+                    "chunk": 5
+                },
+                {
+                    "word": "and",
+                    "start": 82.59,
+                    "end": 82.91,
+                    "chunk": 5
+                },
+                {
+                    "word": "the",
+                    "start": 82.91,
+                    "end": 83.15,
+                    "chunk": 5
+                },
+                {
+                    "word": "chips",
+                    "start": 83.15,
+                    "end": 83.79,
+                    "chunk": 5
+                },
+                {
+                    "word": "are",
+                    "start": 83.79,
+                    "end": 84.03,
+                    "chunk": 5
+                },
+                {
+                    "word": "three",
+                    "start": 84.03,
+                    "end": 84.19,
+                    "chunk": 5
+                },
+                {
+                    "word": "pounds.",
+                    "start": 84.43,
+                    "end": 85.07,
+                    "chunk": 5
+                },
+                {
+                    "word": "So",
+                    "start": 85.39,
+                    "end": 85.55,
+                    "chunk": 5
+                },
+                {
+                    "word": "that's",
+                    "start": 85.55,
+                    "end": 85.87,
+                    "chunk": 5
+                },
+                {
+                    "word": "four",
+                    "start": 85.87,
+                    "end": 86.03,
+                    "chunk": 5
+                },
+                {
+                    "word": "pounds",
+                    "start": 86.19,
+                    "end": 86.59,
+                    "chunk": 5
+                },
+                {
+                    "word": "thirty.",
+                    "start": 86.59,
+                    "end": 87.23,
+                    "chunk": 5
+                },
+                {
+                    "word": "My",
+                    "start": 88.27,
+                    "end": 88.59,
+                    "chunk": 5
+                },
+                {
+                    "word": "burger",
+                    "start": 88.59,
+                    "end": 89.07,
+                    "chunk": 5
+                },
+                {
+                    "word": "and",
+                    "start": 89.07,
+                    "end": 89.23,
+                    "chunk": 5
+                },
+                {
+                    "word": "chips",
+                    "start": 89.23,
+                    "end": 89.79,
+                    "chunk": 5
+                },
+                {
+                    "word": "is",
+                    "start": 89.79,
+                    "end": 90.03,
+                    "chunk": 5
+                },
+                {
+                    "word": "six",
+                    "start": 90.35,
+                    "end": 90.67,
+                    "chunk": 5
+                },
+                {
+                    "word": "pounds",
+                    "start": 90.83,
+                    "end": 91.23,
+                    "chunk": 5
+                },
+                {
+                    "word": "thirty.",
+                    "start": 91.23,
+                    "end": 91.79,
+                    "chunk": 5
+                },
+                {
+                    "word": "How",
+                    "start": 92.35,
+                    "end": 92.51,
+                    "chunk": 5
+                },
+                {
+                    "word": "much",
+                    "start": 92.51,
+                    "end": 92.75,
+                    "chunk": 5
+                },
+                {
+                    "word": "is",
+                    "start": 92.75,
+                    "end": 92.91,
+                    "chunk": 5
+                },
+                {
+                    "word": "the",
+                    "start": 92.91,
+                    "end": 93.07,
+                    "chunk": 5
+                },
+                {
+                    "word": "salad,",
+                    "start": 93.07,
+                    "end": 93.47,
+                    "chunk": 5
+                },
+                {
+                    "word": "Layla?",
+                    "start": 93.55,
+                    "end": 94.27,
+                    "chunk": 5
+                },
+                {
+                    "word": "Three",
+                    "start": 94.91,
+                    "end": 95.23,
+                    "chunk": 5
+                },
+                {
+                    "word": "pounds",
+                    "start": 95.39,
+                    "end": 95.87,
+                    "chunk": 5
+                },
+                {
+                    "word": "thirty",
+                    "start": 95.95,
+                    "end": 96.43,
+                    "chunk": 5
+                },
+                {
+                    "word": "five.",
+                    "start": 96.43,
+                    "end": 96.91,
+                    "chunk": 5
+                }
+            ]
+        },
+        {
+            "chunk": "chunk_06.wav",
+            "audio_start": 98.46,
+            "audio_end": 118.11,
+            "audio_duration": 19.65,
+            "inference_seconds": 3.987,
+            "tokens": 54,
+            "recognized_words": 20,
+            "retained_words": 20,
+            "transcript": "Order number sixty one Thanks. How much is it? That's thirteen pounds ninety five, please. Here you are. Fourteen pounds.",
+            "words": [
+                {
+                    "word": "Order",
+                    "start": 99.82,
+                    "end": 100.3,
+                    "chunk": 6
+                },
+                {
+                    "word": "number",
+                    "start": 100.3,
+                    "end": 100.46,
+                    "chunk": 6
+                },
+                {
+                    "word": "sixty",
+                    "start": 100.78,
+                    "end": 101.34,
+                    "chunk": 6
+                },
+                {
+                    "word": "one",
+                    "start": 101.34,
+                    "end": 101.58,
+                    "chunk": 6
+                },
+                {
+                    "word": "Thanks.",
+                    "start": 104.78,
+                    "end": 105.34,
+                    "chunk": 6
+                },
+                {
+                    "word": "How",
+                    "start": 105.66,
+                    "end": 105.82,
+                    "chunk": 6
+                },
+                {
+                    "word": "much",
+                    "start": 105.82,
+                    "end": 106.06,
+                    "chunk": 6
+                },
+                {
+                    "word": "is",
+                    "start": 106.06,
+                    "end": 106.3,
+                    "chunk": 6
+                },
+                {
+                    "word": "it?",
+                    "start": 106.3,
+                    "end": 106.62,
+                    "chunk": 6
+                },
+                {
+                    "word": "That's",
+                    "start": 107.34,
+                    "end": 107.9,
+                    "chunk": 6
+                },
+                {
+                    "word": "thirteen",
+                    "start": 108.22,
+                    "end": 109.02,
+                    "chunk": 6
+                },
+                {
+                    "word": "pounds",
+                    "start": 109.02,
+                    "end": 109.74,
+                    "chunk": 6
+                },
+                {
+                    "word": "ninety",
+                    "start": 109.98,
+                    "end": 110.38,
+                    "chunk": 6
+                },
+                {
+                    "word": "five,",
+                    "start": 110.46,
+                    "end": 110.86,
+                    "chunk": 6
+                },
+                {
+                    "word": "please.",
+                    "start": 111.1,
+                    "end": 111.58,
+                    "chunk": 6
+                },
+                {
+                    "word": "Here",
+                    "start": 112.22,
+                    "end": 112.46,
+                    "chunk": 6
+                },
+                {
+                    "word": "you",
+                    "start": 112.46,
+                    "end": 112.62,
+                    "chunk": 6
+                },
+                {
+                    "word": "are.",
+                    "start": 112.62,
+                    "end": 112.86,
+                    "chunk": 6
+                },
+                {
+                    "word": "Fourteen",
+                    "start": 113.42,
+                    "end": 114.06,
+                    "chunk": 6
+                },
+                {
+                    "word": "pounds.",
+                    "start": 114.06,
+                    "end": 114.7,
+                    "chunk": 6
+                }
+            ]
+        },
+        {
+            "chunk": "chunk_07.wav",
+            "audio_start": 117.91,
+            "audio_end": 138.62,
+            "audio_duration": 20.71,
+            "inference_seconds": 3.873,
+            "tokens": 31,
+            "recognized_words": 12,
+            "retained_words": 12,
+            "transcript": "And here's your change. Where's my burger? I'm hungry. Here it is.",
+            "words": [
+                {
+                    "word": "And",
+                    "start": 118.39,
+                    "end": 118.63,
+                    "chunk": 7
+                },
+                {
+                    "word": "here's",
+                    "start": 118.63,
+                    "end": 119.11,
+                    "chunk": 7
+                },
+                {
+                    "word": "your",
+                    "start": 119.11,
+                    "end": 119.43,
+                    "chunk": 7
+                },
+                {
+                    "word": "change.",
+                    "start": 119.43,
+                    "end": 120.07,
+                    "chunk": 7
+                },
+                {
+                    "word": "Where's",
+                    "start": 132.23,
+                    "end": 132.71,
+                    "chunk": 7
+                },
+                {
+                    "word": "my",
+                    "start": 132.71,
+                    "end": 132.87,
+                    "chunk": 7
+                },
+                {
+                    "word": "burger?",
+                    "start": 132.87,
+                    "end": 133.75,
+                    "chunk": 7
+                },
+                {
+                    "word": "I'm",
+                    "start": 134.07,
+                    "end": 134.39,
+                    "chunk": 7
+                },
+                {
+                    "word": "hungry.",
+                    "start": 134.39,
+                    "end": 135.27,
+                    "chunk": 7
+                },
+                {
+                    "word": "Here",
+                    "start": 137.51,
+                    "end": 137.83,
+                    "chunk": 7
+                },
+                {
+                    "word": "it",
+                    "start": 137.83,
+                    "end": 137.99,
+                    "chunk": 7
+                },
+                {
+                    "word": "is.",
+                    "start": 137.99,
+                    "end": 138.15,
+                    "chunk": 7
+                }
+            ]
+        },
+        {
+            "chunk": "chunk_08.wav",
+            "audio_start": 138.42,
+            "audio_end": 156.9,
+            "audio_duration": 18.48,
+            "inference_seconds": 3.34,
+            "tokens": 19,
+            "recognized_words": 10,
+            "retained_words": 10,
+            "transcript": "And these are your chips. Thanks. This is my sausage.",
+            "words": [
+                {
+                    "word": "And",
+                    "start": 144.98,
+                    "end": 145.22,
+                    "chunk": 8
+                },
+                {
+                    "word": "these",
+                    "start": 145.22,
+                    "end": 145.46,
+                    "chunk": 8
+                },
+                {
+                    "word": "are",
+                    "start": 145.46,
+                    "end": 145.62,
+                    "chunk": 8
+                },
+                {
+                    "word": "your",
+                    "start": 145.62,
+                    "end": 145.86,
+                    "chunk": 8
+                },
+                {
+                    "word": "chips.",
+                    "start": 145.86,
+                    "end": 146.58,
+                    "chunk": 8
+                },
+                {
+                    "word": "Thanks.",
+                    "start": 146.9,
+                    "end": 147.62,
+                    "chunk": 8
+                },
+                {
+                    "word": "This",
+                    "start": 152.1,
+                    "end": 152.34,
+                    "chunk": 8
+                },
+                {
+                    "word": "is",
+                    "start": 152.34,
+                    "end": 152.5,
+                    "chunk": 8
+                },
+                {
+                    "word": "my",
+                    "start": 152.5,
+                    "end": 152.74,
+                    "chunk": 8
+                },
+                {
+                    "word": "sausage.",
+                    "start": 152.74,
+                    "end": 153.46,
+                    "chunk": 8
+                }
+            ]
+        },
+        {
+            "chunk": "chunk_09.wav",
+            "audio_start": 156.7,
+            "audio_end": 176.09,
+            "audio_duration": 19.39,
+            "inference_seconds": 3.434,
+            "tokens": 66,
+            "recognized_words": 32,
+            "retained_words": 32,
+            "transcript": "And these are my chips. Oh what's the matter? I can't see your salad it isn't in the bag. Oh no I'm hungry I'm starving Look there's some salad in my burger",
+            "words": [
+                {
+                    "word": "And",
+                    "start": 158.14,
+                    "end": 158.3,
+                    "chunk": 9
+                },
+                {
+                    "word": "these",
+                    "start": 158.46,
+                    "end": 158.62,
+                    "chunk": 9
+                },
+                {
+                    "word": "are",
+                    "start": 158.62,
+                    "end": 158.86,
+                    "chunk": 9
+                },
+                {
+                    "word": "my",
+                    "start": 158.86,
+                    "end": 159.02,
+                    "chunk": 9
+                },
+                {
+                    "word": "chips.",
+                    "start": 159.02,
+                    "end": 159.98,
+                    "chunk": 9
+                },
+                {
+                    "word": "Oh",
+                    "start": 160.94,
+                    "end": 161.18,
+                    "chunk": 9
+                },
+                {
+                    "word": "what's",
+                    "start": 161.98,
+                    "end": 162.38,
+                    "chunk": 9
+                },
+                {
+                    "word": "the",
+                    "start": 162.38,
+                    "end": 162.54,
+                    "chunk": 9
+                },
+                {
+                    "word": "matter?",
+                    "start": 162.54,
+                    "end": 163.02,
+                    "chunk": 9
+                },
+                {
+                    "word": "I",
+                    "start": 163.66,
+                    "end": 163.9,
+                    "chunk": 9
+                },
+                {
+                    "word": "can't",
+                    "start": 163.9,
+                    "end": 164.38,
+                    "chunk": 9
+                },
+                {
+                    "word": "see",
+                    "start": 164.38,
+                    "end": 164.54,
+                    "chunk": 9
+                },
+                {
+                    "word": "your",
+                    "start": 164.54,
+                    "end": 164.78,
+                    "chunk": 9
+                },
+                {
+                    "word": "salad",
+                    "start": 164.78,
+                    "end": 165.34,
+                    "chunk": 9
+                },
+                {
+                    "word": "it",
+                    "start": 165.66,
+                    "end": 165.82,
+                    "chunk": 9
+                },
+                {
+                    "word": "isn't",
+                    "start": 165.82,
+                    "end": 166.22,
+                    "chunk": 9
+                },
+                {
+                    "word": "in",
+                    "start": 166.22,
+                    "end": 166.38,
+                    "chunk": 9
+                },
+                {
+                    "word": "the",
+                    "start": 166.38,
+                    "end": 166.54,
+                    "chunk": 9
+                },
+                {
+                    "word": "bag.",
+                    "start": 166.54,
+                    "end": 166.94,
+                    "chunk": 9
+                },
+                {
+                    "word": "Oh",
+                    "start": 167.42,
+                    "end": 167.58,
+                    "chunk": 9
+                },
+                {
+                    "word": "no",
+                    "start": 167.82,
+                    "end": 168.06,
+                    "chunk": 9
+                },
+                {
+                    "word": "I'm",
+                    "start": 168.78,
+                    "end": 169.26,
+                    "chunk": 9
+                },
+                {
+                    "word": "hungry",
+                    "start": 169.26,
+                    "end": 170.06,
+                    "chunk": 9
+                },
+                {
+                    "word": "I'm",
+                    "start": 170.54,
+                    "end": 171.02,
+                    "chunk": 9
+                },
+                {
+                    "word": "starving",
+                    "start": 171.02,
+                    "end": 171.74,
+                    "chunk": 9
+                },
+                {
+                    "word": "Look",
+                    "start": 172.62,
+                    "end": 173.02,
+                    "chunk": 9
+                },
+                {
+                    "word": "there's",
+                    "start": 173.42,
+                    "end": 173.82,
+                    "chunk": 9
+                },
+                {
+                    "word": "some",
+                    "start": 173.82,
+                    "end": 174.06,
+                    "chunk": 9
+                },
+                {
+                    "word": "salad",
+                    "start": 174.06,
+                    "end": 174.46,
+                    "chunk": 9
+                },
+                {
+                    "word": "in",
+                    "start": 174.46,
+                    "end": 174.62,
+                    "chunk": 9
+                },
+                {
+                    "word": "my",
+                    "start": 174.62,
+                    "end": 174.78,
+                    "chunk": 9
+                },
+                {
+                    "word": "burger",
+                    "start": 174.78,
+                    "end": 175.5,
+                    "chunk": 9
+                }
+            ]
+        },
+        {
+            "chunk": "chunk_10.wav",
+            "audio_start": 175.89,
+            "audio_end": 189.48,
+            "audio_duration": 13.59,
+            "inference_seconds": 2.331,
+            "tokens": 25,
+            "recognized_words": 13,
+            "retained_words": 13,
+            "transcript": "Would you like it? No, thanks, Joel. But can I share your chips?",
+            "words": [
+                {
+                    "word": "Would",
+                    "start": 176.53,
+                    "end": 176.77,
+                    "chunk": 10
+                },
+                {
+                    "word": "you",
+                    "start": 176.77,
+                    "end": 177.01,
+                    "chunk": 10
+                },
+                {
+                    "word": "like",
+                    "start": 177.01,
+                    "end": 177.25,
+                    "chunk": 10
+                },
+                {
+                    "word": "it?",
+                    "start": 177.57,
+                    "end": 177.89,
+                    "chunk": 10
+                },
+                {
+                    "word": "No,",
+                    "start": 179.33,
+                    "end": 179.57,
+                    "chunk": 10
+                },
+                {
+                    "word": "thanks,",
+                    "start": 179.65,
+                    "end": 179.97,
+                    "chunk": 10
+                },
+                {
+                    "word": "Joel.",
+                    "start": 180.13,
+                    "end": 180.69,
+                    "chunk": 10
+                },
+                {
+                    "word": "But",
+                    "start": 181.97,
+                    "end": 182.21,
+                    "chunk": 10
+                },
+                {
+                    "word": "can",
+                    "start": 182.77,
+                    "end": 183.09,
+                    "chunk": 10
+                },
+                {
+                    "word": "I",
+                    "start": 183.09,
+                    "end": 183.33,
+                    "chunk": 10
+                },
+                {
+                    "word": "share",
+                    "start": 183.33,
+                    "end": 183.65,
+                    "chunk": 10
+                },
+                {
+                    "word": "your",
+                    "start": 183.65,
+                    "end": 183.89,
+                    "chunk": 10
+                },
+                {
+                    "word": "chips?",
+                    "start": 183.89,
+                    "end": 184.69,
+                    "chunk": 10
+                }
+            ]
+        }
+    ],
+    "final_words": [
+        {
+            "word": "I'm",
+            "start": 2.08,
+            "end": 2.64,
+            "chunk": 1
+        },
+        {
+            "word": "really",
+            "start": 2.64,
+            "end": 2.88,
+            "chunk": 1
+        },
+        {
+            "word": "tired.",
+            "start": 3.12,
+            "end": 3.92,
+            "chunk": 1
+        },
+        {
+            "word": "What's",
+            "start": 4.24,
+            "end": 4.72,
+            "chunk": 1
+        },
+        {
+            "word": "the",
+            "start": 4.72,
+            "end": 5.04,
+            "chunk": 1
+        },
+        {
+            "word": "time?",
+            "start": 5.04,
+            "end": 5.28,
+            "chunk": 1
+        },
+        {
+            "word": "One",
+            "start": 7.84,
+            "end": 8.24,
+            "chunk": 1
+        },
+        {
+            "word": "o'clock.",
+            "start": 8.24,
+            "end": 9.2,
+            "chunk": 1
+        },
+        {
+            "word": "It's",
+            "start": 9.52,
+            "end": 9.92,
+            "chunk": 1
+        },
+        {
+            "word": "lunch",
+            "start": 9.92,
+            "end": 10.4,
+            "chunk": 1
+        },
+        {
+            "word": "time.",
+            "start": 10.4,
+            "end": 10.56,
+            "chunk": 1
+        },
+        {
+            "word": "Okay,",
+            "start": 11.36,
+            "end": 11.6,
+            "chunk": 1
+        },
+        {
+            "word": "let's",
+            "start": 12.32,
+            "end": 12.72,
+            "chunk": 1
+        },
+        {
+            "word": "go",
+            "start": 12.72,
+            "end": 12.88,
+            "chunk": 1
+        },
+        {
+            "word": "to",
+            "start": 12.88,
+            "end": 12.96,
+            "chunk": 1
+        },
+        {
+            "word": "the",
+            "start": 12.96,
+            "end": 13.12,
+            "chunk": 1
+        },
+        {
+            "word": "chippy.",
+            "start": 13.12,
+            "end": 13.84,
+            "chunk": 1
+        },
+        {
+            "word": "But",
+            "start": 14.56,
+            "end": 14.8,
+            "chunk": 1
+        },
+        {
+            "word": "I",
+            "start": 14.8,
+            "end": 15.04,
+            "chunk": 1
+        },
+        {
+            "word": "don't",
+            "start": 15.04,
+            "end": 15.36,
+            "chunk": 1
+        },
+        {
+            "word": "like",
+            "start": 15.36,
+            "end": 15.6,
+            "chunk": 1
+        },
+        {
+            "word": "fitting",
+            "start": 15.76,
+            "end": 16.24,
+            "chunk": 1
+        },
+        {
+            "word": "tips,",
+            "start": 16.32,
+            "end": 16.96,
+            "chunk": 1
+        },
+        {
+            "word": "and",
+            "start": 17.28,
+            "end": 17.52,
+            "chunk": 1
+        },
+        {
+            "word": "I",
+            "start": 17.52,
+            "end": 17.68,
+            "chunk": 1
+        },
+        {
+            "word": "don't",
+            "start": 17.68,
+            "end": 18.0,
+            "chunk": 1
+        },
+        {
+            "word": "like",
+            "start": 18.0,
+            "end": 18.24,
+            "chunk": 1
+        },
+        {
+            "word": "fried",
+            "start": 18.4,
+            "end": 18.8,
+            "chunk": 1
+        },
+        {
+            "word": "food.",
+            "start": 18.8,
+            "end": 19.2,
+            "chunk": 1
+        },
+        {
+            "word": "I",
+            "start": 19.68,
+            "end": 19.92,
+            "chunk": 2
+        },
+        {
+            "word": "want",
+            "start": 20.08,
+            "end": 20.24,
+            "chunk": 2
+        },
+        {
+            "word": "a",
+            "start": 20.24,
+            "end": 20.4,
+            "chunk": 2
+        },
+        {
+            "word": "salad.",
+            "start": 20.4,
+            "end": 20.96,
+            "chunk": 2
+        },
+        {
+            "word": "Don't",
+            "start": 21.2,
+            "end": 21.52,
+            "chunk": 2
+        },
+        {
+            "word": "worry.",
+            "start": 21.52,
+            "end": 21.92,
+            "chunk": 2
+        },
+        {
+            "word": "They've",
+            "start": 22.16,
+            "end": 22.64,
+            "chunk": 2
+        },
+        {
+            "word": "got",
+            "start": 22.64,
+            "end": 22.88,
+            "chunk": 2
+        },
+        {
+            "word": "lots",
+            "start": 22.88,
+            "end": 23.36,
+            "chunk": 2
+        },
+        {
+            "word": "of",
+            "start": 23.36,
+            "end": 23.6,
+            "chunk": 2
+        },
+        {
+            "word": "other",
+            "start": 23.6,
+            "end": 23.92,
+            "chunk": 2
+        },
+        {
+            "word": "things.",
+            "start": 23.92,
+            "end": 24.16,
+            "chunk": 2
+        },
+        {
+            "word": "Oh,",
+            "start": 24.64,
+            "end": 24.88,
+            "chunk": 2
+        },
+        {
+            "word": "okay.",
+            "start": 25.28,
+            "end": 25.6,
+            "chunk": 2
+        },
+        {
+            "word": "Let's",
+            "start": 26.24,
+            "end": 26.96,
+            "chunk": 2
+        },
+        {
+            "word": "go.",
+            "start": 26.96,
+            "end": 27.28,
+            "chunk": 2
+        },
+        {
+            "word": "Good",
+            "start": 38.0,
+            "end": 38.4,
+            "chunk": 2
+        },
+        {
+            "word": "afternoon.",
+            "start": 38.4,
+            "end": 38.96,
+            "chunk": 2
+        },
+        {
+            "word": "What",
+            "start": 39.2,
+            "end": 39.44,
+            "chunk": 2
+        },
+        {
+            "word": "would",
+            "start": 39.44,
+            "end": 39.68,
+            "chunk": 2
+        },
+        {
+            "word": "you",
+            "start": 39.68,
+            "end": 39.84,
+            "chunk": 2
+        },
+        {
+            "word": "like?",
+            "start": 39.84,
+            "end": 40.08,
+            "chunk": 2
+        },
+        {
+            "word": "Can",
+            "start": 40.69,
+            "end": 41.01,
+            "chunk": 3
+        },
+        {
+            "word": "I",
+            "start": 41.01,
+            "end": 41.17,
+            "chunk": 3
+        },
+        {
+            "word": "have",
+            "start": 41.17,
+            "end": 41.33,
+            "chunk": 3
+        },
+        {
+            "word": "a",
+            "start": 41.33,
+            "end": 41.49,
+            "chunk": 3
+        },
+        {
+            "word": "burger",
+            "start": 41.49,
+            "end": 42.05,
+            "chunk": 3
+        },
+        {
+            "word": "and",
+            "start": 42.05,
+            "end": 42.21,
+            "chunk": 3
+        },
+        {
+            "word": "a",
+            "start": 42.21,
+            "end": 42.37,
+            "chunk": 3
+        },
+        {
+            "word": "big",
+            "start": 42.37,
+            "end": 42.61,
+            "chunk": 3
+        },
+        {
+            "word": "bag",
+            "start": 42.61,
+            "end": 42.85,
+            "chunk": 3
+        },
+        {
+            "word": "of",
+            "start": 42.85,
+            "end": 43.01,
+            "chunk": 3
+        },
+        {
+            "word": "chips",
+            "start": 43.01,
+            "end": 43.49,
+            "chunk": 3
+        },
+        {
+            "word": "please?",
+            "start": 43.57,
+            "end": 44.21,
+            "chunk": 3
+        },
+        {
+            "word": "I'd",
+            "start": 45.17,
+            "end": 45.65,
+            "chunk": 3
+        },
+        {
+            "word": "like",
+            "start": 45.81,
+            "end": 46.13,
+            "chunk": 3
+        },
+        {
+            "word": "a",
+            "start": 46.77,
+            "end": 47.01,
+            "chunk": 3
+        },
+        {
+            "word": "sausage",
+            "start": 47.01,
+            "end": 47.65,
+            "chunk": 3
+        },
+        {
+            "word": "in",
+            "start": 47.81,
+            "end": 48.05,
+            "chunk": 3
+        },
+        {
+            "word": "batter",
+            "start": 48.05,
+            "end": 48.61,
+            "chunk": 3
+        },
+        {
+            "word": "and",
+            "start": 49.25,
+            "end": 49.57,
+            "chunk": 3
+        },
+        {
+            "word": "um",
+            "start": 50.13,
+            "end": 50.29,
+            "chunk": 3
+        },
+        {
+            "word": "a",
+            "start": 50.61,
+            "end": 50.85,
+            "chunk": 3
+        },
+        {
+            "word": "small",
+            "start": 50.85,
+            "end": 51.25,
+            "chunk": 3
+        },
+        {
+            "word": "bag",
+            "start": 51.25,
+            "end": 51.49,
+            "chunk": 3
+        },
+        {
+            "word": "of",
+            "start": 51.49,
+            "end": 51.65,
+            "chunk": 3
+        },
+        {
+            "word": "chips",
+            "start": 51.65,
+            "end": 52.05,
+            "chunk": 3
+        },
+        {
+            "word": "please.",
+            "start": 52.21,
+            "end": 52.85,
+            "chunk": 3
+        },
+        {
+            "word": "A",
+            "start": 53.49,
+            "end": 53.73,
+            "chunk": 3
+        },
+        {
+            "word": "sausage",
+            "start": 53.73,
+            "end": 54.69,
+            "chunk": 3
+        },
+        {
+            "word": "in",
+            "start": 55.01,
+            "end": 55.33,
+            "chunk": 3
+        },
+        {
+            "word": "batter.",
+            "start": 55.49,
+            "end": 55.97,
+            "chunk": 3
+        },
+        {
+            "word": "Yuck.",
+            "start": 56.85,
+            "end": 57.33,
+            "chunk": 3
+        },
+        {
+            "word": "Can",
+            "start": 58.29,
+            "end": 58.61,
+            "chunk": 3
+        },
+        {
+            "word": "I",
+            "start": 58.61,
+            "end": 58.77,
+            "chunk": 3
+        },
+        {
+            "word": "have",
+            "start": 58.77,
+            "end": 58.93,
+            "chunk": 3
+        },
+        {
+            "word": "a",
+            "start": 58.93,
+            "end": 59.09,
+            "chunk": 3
+        },
+        {
+            "word": "salad",
+            "start": 59.09,
+            "end": 59.57,
+            "chunk": 3
+        },
+        {
+            "word": "please?",
+            "start": 59.65,
+            "end": 60.13,
+            "chunk": 3
+        },
+        {
+            "word": "Chips?",
+            "start": 61.05,
+            "end": 61.61,
+            "chunk": 4
+        },
+        {
+            "word": "Scotch",
+            "start": 62.09,
+            "end": 62.57,
+            "chunk": 4
+        },
+        {
+            "word": "egg?",
+            "start": 62.57,
+            "end": 62.89,
+            "chunk": 4
+        },
+        {
+            "word": "Oh,",
+            "start": 63.29,
+            "end": 63.45,
+            "chunk": 4
+        },
+        {
+            "word": "no.",
+            "start": 63.61,
+            "end": 63.85,
+            "chunk": 4
+        },
+        {
+            "word": "No",
+            "start": 64.33,
+            "end": 64.57,
+            "chunk": 4
+        },
+        {
+            "word": "thanks.",
+            "start": 64.73,
+            "end": 65.05,
+            "chunk": 4
+        },
+        {
+            "word": "Just",
+            "start": 65.29,
+            "end": 65.61,
+            "chunk": 4
+        },
+        {
+            "word": "a",
+            "start": 65.61,
+            "end": 65.77,
+            "chunk": 4
+        },
+        {
+            "word": "salad,",
+            "start": 65.77,
+            "end": 66.25,
+            "chunk": 4
+        },
+        {
+            "word": "please.",
+            "start": 66.41,
+            "end": 66.97,
+            "chunk": 4
+        },
+        {
+            "word": "Wait",
+            "start": 67.53,
+            "end": 67.93,
+            "chunk": 4
+        },
+        {
+            "word": "a",
+            "start": 67.93,
+            "end": 68.09,
+            "chunk": 4
+        },
+        {
+            "word": "minute,",
+            "start": 68.09,
+            "end": 68.33,
+            "chunk": 4
+        },
+        {
+            "word": "please.",
+            "start": 68.49,
+            "end": 69.21,
+            "chunk": 4
+        },
+        {
+            "word": "You're",
+            "start": 69.53,
+            "end": 69.93,
+            "chunk": 4
+        },
+        {
+            "word": "number",
+            "start": 69.93,
+            "end": 70.09,
+            "chunk": 4
+        },
+        {
+            "word": "sixty",
+            "start": 70.41,
+            "end": 71.05,
+            "chunk": 4
+        },
+        {
+            "word": "one.",
+            "start": 71.05,
+            "end": 71.29,
+            "chunk": 4
+        },
+        {
+            "word": "What",
+            "start": 73.85,
+            "end": 74.09,
+            "chunk": 4
+        },
+        {
+            "word": "would",
+            "start": 74.09,
+            "end": 74.33,
+            "chunk": 4
+        },
+        {
+            "word": "you",
+            "start": 74.33,
+            "end": 74.57,
+            "chunk": 4
+        },
+        {
+            "word": "like?",
+            "start": 74.57,
+            "end": 74.89,
+            "chunk": 4
+        },
+        {
+            "word": "How",
+            "start": 76.49,
+            "end": 76.65,
+            "chunk": 4
+        },
+        {
+            "word": "much",
+            "start": 76.65,
+            "end": 76.89,
+            "chunk": 4
+        },
+        {
+            "word": "is",
+            "start": 76.89,
+            "end": 77.05,
+            "chunk": 4
+        },
+        {
+            "word": "the",
+            "start": 77.05,
+            "end": 77.21,
+            "chunk": 4
+        },
+        {
+            "word": "sausage",
+            "start": 77.21,
+            "end": 77.69,
+            "chunk": 4
+        },
+        {
+            "word": "and",
+            "start": 77.69,
+            "end": 77.85,
+            "chunk": 4
+        },
+        {
+            "word": "chips,",
+            "start": 77.85,
+            "end": 78.17,
+            "chunk": 4
+        },
+        {
+            "word": "Rosie?",
+            "start": 78.25,
+            "end": 78.81,
+            "chunk": 4
+        },
+        {
+            "word": "A",
+            "start": 79.31,
+            "end": 79.55,
+            "chunk": 5
+        },
+        {
+            "word": "sausage",
+            "start": 79.63,
+            "end": 80.27,
+            "chunk": 5
+        },
+        {
+            "word": "is",
+            "start": 80.27,
+            "end": 80.51,
+            "chunk": 5
+        },
+        {
+            "word": "one",
+            "start": 80.51,
+            "end": 80.67,
+            "chunk": 5
+        },
+        {
+            "word": "pound",
+            "start": 80.83,
+            "end": 81.15,
+            "chunk": 5
+        },
+        {
+            "word": "thirty,",
+            "start": 81.39,
+            "end": 81.95,
+            "chunk": 5
+        },
+        {
+            "word": "and",
+            "start": 82.59,
+            "end": 82.91,
+            "chunk": 5
+        },
+        {
+            "word": "the",
+            "start": 82.91,
+            "end": 83.15,
+            "chunk": 5
+        },
+        {
+            "word": "chips",
+            "start": 83.15,
+            "end": 83.79,
+            "chunk": 5
+        },
+        {
+            "word": "are",
+            "start": 83.79,
+            "end": 84.03,
+            "chunk": 5
+        },
+        {
+            "word": "three",
+            "start": 84.03,
+            "end": 84.19,
+            "chunk": 5
+        },
+        {
+            "word": "pounds.",
+            "start": 84.43,
+            "end": 85.07,
+            "chunk": 5
+        },
+        {
+            "word": "So",
+            "start": 85.39,
+            "end": 85.55,
+            "chunk": 5
+        },
+        {
+            "word": "that's",
+            "start": 85.55,
+            "end": 85.87,
+            "chunk": 5
+        },
+        {
+            "word": "four",
+            "start": 85.87,
+            "end": 86.03,
+            "chunk": 5
+        },
+        {
+            "word": "pounds",
+            "start": 86.19,
+            "end": 86.59,
+            "chunk": 5
+        },
+        {
+            "word": "thirty.",
+            "start": 86.59,
+            "end": 87.23,
+            "chunk": 5
+        },
+        {
+            "word": "My",
+            "start": 88.27,
+            "end": 88.59,
+            "chunk": 5
+        },
+        {
+            "word": "burger",
+            "start": 88.59,
+            "end": 89.07,
+            "chunk": 5
+        },
+        {
+            "word": "and",
+            "start": 89.07,
+            "end": 89.23,
+            "chunk": 5
+        },
+        {
+            "word": "chips",
+            "start": 89.23,
+            "end": 89.79,
+            "chunk": 5
+        },
+        {
+            "word": "is",
+            "start": 89.79,
+            "end": 90.03,
+            "chunk": 5
+        },
+        {
+            "word": "six",
+            "start": 90.35,
+            "end": 90.67,
+            "chunk": 5
+        },
+        {
+            "word": "pounds",
+            "start": 90.83,
+            "end": 91.23,
+            "chunk": 5
+        },
+        {
+            "word": "thirty.",
+            "start": 91.23,
+            "end": 91.79,
+            "chunk": 5
+        },
+        {
+            "word": "How",
+            "start": 92.35,
+            "end": 92.51,
+            "chunk": 5
+        },
+        {
+            "word": "much",
+            "start": 92.51,
+            "end": 92.75,
+            "chunk": 5
+        },
+        {
+            "word": "is",
+            "start": 92.75,
+            "end": 92.91,
+            "chunk": 5
+        },
+        {
+            "word": "the",
+            "start": 92.91,
+            "end": 93.07,
+            "chunk": 5
+        },
+        {
+            "word": "salad,",
+            "start": 93.07,
+            "end": 93.47,
+            "chunk": 5
+        },
+        {
+            "word": "Layla?",
+            "start": 93.55,
+            "end": 94.27,
+            "chunk": 5
+        },
+        {
+            "word": "Three",
+            "start": 94.91,
+            "end": 95.23,
+            "chunk": 5
+        },
+        {
+            "word": "pounds",
+            "start": 95.39,
+            "end": 95.87,
+            "chunk": 5
+        },
+        {
+            "word": "thirty",
+            "start": 95.95,
+            "end": 96.43,
+            "chunk": 5
+        },
+        {
+            "word": "five.",
+            "start": 96.43,
+            "end": 96.91,
+            "chunk": 5
+        },
+        {
+            "word": "Order",
+            "start": 99.82,
+            "end": 100.3,
+            "chunk": 6
+        },
+        {
+            "word": "number",
+            "start": 100.3,
+            "end": 100.46,
+            "chunk": 6
+        },
+        {
+            "word": "sixty",
+            "start": 100.78,
+            "end": 101.34,
+            "chunk": 6
+        },
+        {
+            "word": "one",
+            "start": 101.34,
+            "end": 101.58,
+            "chunk": 6
+        },
+        {
+            "word": "Thanks.",
+            "start": 104.78,
+            "end": 105.34,
+            "chunk": 6
+        },
+        {
+            "word": "How",
+            "start": 105.66,
+            "end": 105.82,
+            "chunk": 6
+        },
+        {
+            "word": "much",
+            "start": 105.82,
+            "end": 106.06,
+            "chunk": 6
+        },
+        {
+            "word": "is",
+            "start": 106.06,
+            "end": 106.3,
+            "chunk": 6
+        },
+        {
+            "word": "it?",
+            "start": 106.3,
+            "end": 106.62,
+            "chunk": 6
+        },
+        {
+            "word": "That's",
+            "start": 107.34,
+            "end": 107.9,
+            "chunk": 6
+        },
+        {
+            "word": "thirteen",
+            "start": 108.22,
+            "end": 109.02,
+            "chunk": 6
+        },
+        {
+            "word": "pounds",
+            "start": 109.02,
+            "end": 109.74,
+            "chunk": 6
+        },
+        {
+            "word": "ninety",
+            "start": 109.98,
+            "end": 110.38,
+            "chunk": 6
+        },
+        {
+            "word": "five,",
+            "start": 110.46,
+            "end": 110.86,
+            "chunk": 6
+        },
+        {
+            "word": "please.",
+            "start": 111.1,
+            "end": 111.58,
+            "chunk": 6
+        },
+        {
+            "word": "Here",
+            "start": 112.22,
+            "end": 112.46,
+            "chunk": 6
+        },
+        {
+            "word": "you",
+            "start": 112.46,
+            "end": 112.62,
+            "chunk": 6
+        },
+        {
+            "word": "are.",
+            "start": 112.62,
+            "end": 112.86,
+            "chunk": 6
+        },
+        {
+            "word": "Fourteen",
+            "start": 113.42,
+            "end": 114.06,
+            "chunk": 6
+        },
+        {
+            "word": "pounds.",
+            "start": 114.06,
+            "end": 114.7,
+            "chunk": 6
+        },
+        {
+            "word": "And",
+            "start": 118.39,
+            "end": 118.63,
+            "chunk": 7
+        },
+        {
+            "word": "here's",
+            "start": 118.63,
+            "end": 119.11,
+            "chunk": 7
+        },
+        {
+            "word": "your",
+            "start": 119.11,
+            "end": 119.43,
+            "chunk": 7
+        },
+        {
+            "word": "change.",
+            "start": 119.43,
+            "end": 120.07,
+            "chunk": 7
+        },
+        {
+            "word": "Where's",
+            "start": 132.23,
+            "end": 132.71,
+            "chunk": 7
+        },
+        {
+            "word": "my",
+            "start": 132.71,
+            "end": 132.87,
+            "chunk": 7
+        },
+        {
+            "word": "burger?",
+            "start": 132.87,
+            "end": 133.75,
+            "chunk": 7
+        },
+        {
+            "word": "I'm",
+            "start": 134.07,
+            "end": 134.39,
+            "chunk": 7
+        },
+        {
+            "word": "hungry.",
+            "start": 134.39,
+            "end": 135.27,
+            "chunk": 7
+        },
+        {
+            "word": "Here",
+            "start": 137.51,
+            "end": 137.83,
+            "chunk": 7
+        },
+        {
+            "word": "it",
+            "start": 137.83,
+            "end": 137.99,
+            "chunk": 7
+        },
+        {
+            "word": "is.",
+            "start": 137.99,
+            "end": 138.15,
+            "chunk": 7
+        },
+        {
+            "word": "And",
+            "start": 144.98,
+            "end": 145.22,
+            "chunk": 8
+        },
+        {
+            "word": "these",
+            "start": 145.22,
+            "end": 145.46,
+            "chunk": 8
+        },
+        {
+            "word": "are",
+            "start": 145.46,
+            "end": 145.62,
+            "chunk": 8
+        },
+        {
+            "word": "your",
+            "start": 145.62,
+            "end": 145.86,
+            "chunk": 8
+        },
+        {
+            "word": "chips.",
+            "start": 145.86,
+            "end": 146.58,
+            "chunk": 8
+        },
+        {
+            "word": "Thanks.",
+            "start": 146.9,
+            "end": 147.62,
+            "chunk": 8
+        },
+        {
+            "word": "This",
+            "start": 152.1,
+            "end": 152.34,
+            "chunk": 8
+        },
+        {
+            "word": "is",
+            "start": 152.34,
+            "end": 152.5,
+            "chunk": 8
+        },
+        {
+            "word": "my",
+            "start": 152.5,
+            "end": 152.74,
+            "chunk": 8
+        },
+        {
+            "word": "sausage.",
+            "start": 152.74,
+            "end": 153.46,
+            "chunk": 8
+        },
+        {
+            "word": "And",
+            "start": 158.14,
+            "end": 158.3,
+            "chunk": 9
+        },
+        {
+            "word": "these",
+            "start": 158.46,
+            "end": 158.62,
+            "chunk": 9
+        },
+        {
+            "word": "are",
+            "start": 158.62,
+            "end": 158.86,
+            "chunk": 9
+        },
+        {
+            "word": "my",
+            "start": 158.86,
+            "end": 159.02,
+            "chunk": 9
+        },
+        {
+            "word": "chips.",
+            "start": 159.02,
+            "end": 159.98,
+            "chunk": 9
+        },
+        {
+            "word": "Oh",
+            "start": 160.94,
+            "end": 161.18,
+            "chunk": 9
+        },
+        {
+            "word": "what's",
+            "start": 161.98,
+            "end": 162.38,
+            "chunk": 9
+        },
+        {
+            "word": "the",
+            "start": 162.38,
+            "end": 162.54,
+            "chunk": 9
+        },
+        {
+            "word": "matter?",
+            "start": 162.54,
+            "end": 163.02,
+            "chunk": 9
+        },
+        {
+            "word": "I",
+            "start": 163.66,
+            "end": 163.9,
+            "chunk": 9
+        },
+        {
+            "word": "can't",
+            "start": 163.9,
+            "end": 164.38,
+            "chunk": 9
+        },
+        {
+            "word": "see",
+            "start": 164.38,
+            "end": 164.54,
+            "chunk": 9
+        },
+        {
+            "word": "your",
+            "start": 164.54,
+            "end": 164.78,
+            "chunk": 9
+        },
+        {
+            "word": "salad",
+            "start": 164.78,
+            "end": 165.34,
+            "chunk": 9
+        },
+        {
+            "word": "it",
+            "start": 165.66,
+            "end": 165.82,
+            "chunk": 9
+        },
+        {
+            "word": "isn't",
+            "start": 165.82,
+            "end": 166.22,
+            "chunk": 9
+        },
+        {
+            "word": "in",
+            "start": 166.22,
+            "end": 166.38,
+            "chunk": 9
+        },
+        {
+            "word": "the",
+            "start": 166.38,
+            "end": 166.54,
+            "chunk": 9
+        },
+        {
+            "word": "bag.",
+            "start": 166.54,
+            "end": 166.94,
+            "chunk": 9
+        },
+        {
+            "word": "Oh",
+            "start": 167.42,
+            "end": 167.58,
+            "chunk": 9
+        },
+        {
+            "word": "no",
+            "start": 167.82,
+            "end": 168.06,
+            "chunk": 9
+        },
+        {
+            "word": "I'm",
+            "start": 168.78,
+            "end": 169.26,
+            "chunk": 9
+        },
+        {
+            "word": "hungry",
+            "start": 169.26,
+            "end": 170.06,
+            "chunk": 9
+        },
+        {
+            "word": "I'm",
+            "start": 170.54,
+            "end": 171.02,
+            "chunk": 9
+        },
+        {
+            "word": "starving",
+            "start": 171.02,
+            "end": 171.74,
+            "chunk": 9
+        },
+        {
+            "word": "Look",
+            "start": 172.62,
+            "end": 173.02,
+            "chunk": 9
+        },
+        {
+            "word": "there's",
+            "start": 173.42,
+            "end": 173.82,
+            "chunk": 9
+        },
+        {
+            "word": "some",
+            "start": 173.82,
+            "end": 174.06,
+            "chunk": 9
+        },
+        {
+            "word": "salad",
+            "start": 174.06,
+            "end": 174.46,
+            "chunk": 9
+        },
+        {
+            "word": "in",
+            "start": 174.46,
+            "end": 174.62,
+            "chunk": 9
+        },
+        {
+            "word": "my",
+            "start": 174.62,
+            "end": 174.78,
+            "chunk": 9
+        },
+        {
+            "word": "burger",
+            "start": 174.78,
+            "end": 175.5,
+            "chunk": 9
+        },
+        {
+            "word": "Would",
+            "start": 176.53,
+            "end": 176.77,
+            "chunk": 10
+        },
+        {
+            "word": "you",
+            "start": 176.77,
+            "end": 177.01,
+            "chunk": 10
+        },
+        {
+            "word": "like",
+            "start": 177.01,
+            "end": 177.25,
+            "chunk": 10
+        },
+        {
+            "word": "it?",
+            "start": 177.57,
+            "end": 177.89,
+            "chunk": 10
+        },
+        {
+            "word": "No,",
+            "start": 179.33,
+            "end": 179.57,
+            "chunk": 10
+        },
+        {
+            "word": "thanks,",
+            "start": 179.65,
+            "end": 179.97,
+            "chunk": 10
+        },
+        {
+            "word": "Joel.",
+            "start": 180.13,
+            "end": 180.69,
+            "chunk": 10
+        },
+        {
+            "word": "But",
+            "start": 181.97,
+            "end": 182.21,
+            "chunk": 10
+        },
+        {
+            "word": "can",
+            "start": 182.77,
+            "end": 183.09,
+            "chunk": 10
+        },
+        {
+            "word": "I",
+            "start": 183.09,
+            "end": 183.33,
+            "chunk": 10
+        },
+        {
+            "word": "share",
+            "start": 183.33,
+            "end": 183.65,
+            "chunk": 10
+        },
+        {
+            "word": "your",
+            "start": 183.65,
+            "end": 183.89,
+            "chunk": 10
+        },
+        {
+            "word": "chips?",
+            "start": 183.89,
+            "end": 184.69,
+            "chunk": 10
+        }
+    ],
+    "full_transcript": "I'm really tired. What's the time? One o'clock. It's lunch time. Okay, let's go to the chippy. But I don't like fitting tips, and I don't like fried food. I want a salad. Don't worry. They've got lots of other things. Oh, okay. Let's go. Good afternoon. What would you like? Can I have a burger and a big bag of chips please? I'd like a sausage in batter and um a small bag of chips please. A sausage in batter. Yuck. Can I have a salad please? Chips? Scotch egg? Oh, no. No thanks. Just a salad, please. Wait a minute, please. You're number sixty one. What would you like? How much is the sausage and chips, Rosie? A sausage is one pound thirty, and the chips are three pounds. So that's four pounds thirty. My burger and chips is six pounds thirty. How much is the salad, Layla? Three pounds thirty five. Order number sixty one Thanks. How much is it? That's thirteen pounds ninety five, please. Here you are. Fourteen pounds. And here's your change. Where's my burger? I'm hungry. Here it is. And these are your chips. Thanks. This is my sausage. And these are my chips. Oh what's the matter? I can't see your salad it isn't in the bag. Oh no I'm hungry I'm starving Look there's some salad in my burger Would you like it? No, thanks, Joel. But can I share your chips?"
+}

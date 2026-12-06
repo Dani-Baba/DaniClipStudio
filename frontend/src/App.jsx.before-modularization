@@ -1,0 +1,997 @@
+
+import { useEffect, useState } from 'react'
+import { NavLink, Routes, Route } from 'react-router'
+import EmptyState from './components/EmptyState'
+import Dashboard from './pages/Dashboard'
+import MyProjects from './pages/MyProjects'
+import {
+  getBackendStatus,
+  getSourceMetadata,
+  createProjectFromUrl,
+  uploadLocalVideo,
+  saveProjectGenerationSettings,
+} from './services/api'
+import './styles/globals.css'
+
+const navigation = [
+  { name: 'Dashboard', path: '/', icon: '◫' },
+  { name: 'New Project', path: '/new-project', icon: '+' },
+  { name: 'AI Viral Clips', path: '/ai-viral-clips', icon: '✧' },
+  { name: 'Manual Video Editor', path: '/editor', icon: '✎' },
+  { name: 'My Projects', path: '/projects', icon: '▤' },
+  { name: 'Clip Library', path: '/clip-library', icon: '▧' },
+  { name: 'Activity History', path: '/activity', icon: '◷' },
+  { name: 'Storage Manager', path: '/storage', icon: '▱' },
+  { name: 'Settings', path: '/settings', icon: '⚙' },
+  { name: 'Help & Support', path: '/help', icon: '?' },
+]
+
+const defaultSettings = {
+  clip_duration: 'auto',
+  number_of_clips: 'auto',
+  video_format: '9:16',
+  caption_language: 'english',
+  viral_moment_style: 'balanced',
+  generate_titles: true,
+  generate_descriptions: true,
+  generate_tags: true,
+}
+
+function NewProject() {
+  const [sourceMode, setSourceMode] = useState('local')
+  const [projectName, setProjectName] = useState('')
+  const [description, setDescription] = useState('')
+  const [videoFile, setVideoFile] = useState(null)
+  const [sourceUrl, setSourceUrl] = useState('')
+  const [metadata, setMetadata] = useState(null)
+  const [settings, setSettings] = useState(defaultSettings)
+
+  const [loading, setLoading] = useState(false)
+  const [checkingUrl, setCheckingUrl] = useState(false)
+
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [createdProject, setCreatedProject] = useState(null)
+
+  function resetMessages() {
+    setError('')
+    setNotice('')
+    setCreatedProject(null)
+  }
+
+  function updateSetting(key, value) {
+    setSettings((current) => ({
+      ...current,
+      [key]: value,
+    }))
+  }
+
+  function selectSourceMode(mode) {
+    setSourceMode(mode)
+    setError('')
+    setNotice('')
+    setMetadata(null)
+  }
+
+  async function checkUrl() {
+    setError('')
+    setNotice('')
+    setMetadata(null)
+
+    if (!sourceUrl.trim()) {
+      setError('Please enter a video URL first.')
+      return
+    }
+
+    setCheckingUrl(true)
+
+    try {
+      const result = await getSourceMetadata(sourceUrl.trim())
+      const sourceMetadata = result?.metadata || result
+
+      setMetadata(sourceMetadata)
+
+      if (!projectName.trim() && sourceMetadata?.title) {
+        setProjectName(sourceMetadata.title)
+      }
+
+      setNotice(
+        'Source information retrieved successfully. Review it and create your project.'
+      )
+    } catch (err) {
+      setError(
+        err.message || 'Could not retrieve source information.'
+      )
+    } finally {
+      setCheckingUrl(false)
+    }
+  }
+
+  async function createNewProject(event) {
+    event.preventDefault()
+
+    setError('')
+    setNotice('')
+    setCreatedProject(null)
+
+    if (sourceMode === 'local' && !videoFile) {
+      setError('Please select a video file to upload.')
+      return
+    }
+
+    if (sourceMode === 'url' && !sourceUrl.trim()) {
+      setError('Please enter a supported video URL.')
+      return
+    }
+
+    if (sourceMode === 'local' && !projectName.trim()) {
+      setError('Please enter a project name.')
+      return
+    }
+
+    setLoading(true)
+
+    try {
+      let result
+
+      if (sourceMode === 'local') {
+        result = await uploadLocalVideo({
+          projectName: projectName.trim(),
+          description: description.trim(),
+          videoFile,
+        })
+      } else {
+        result = await createProjectFromUrl(sourceUrl.trim())
+      }
+
+      const project = result?.project || result
+
+      if (!project?.id) {
+        throw new Error(
+          'Project was created, but the server did not return a project ID.'
+        )
+      }
+
+      setCreatedProject(project)
+
+      try {
+        await saveProjectGenerationSettings(
+          project.id,
+          settings
+        )
+
+        setNotice(
+          'Project and generation settings saved successfully.'
+        )
+      } catch (settingsError) {
+        setNotice(
+          `Project created successfully, but settings could not be saved: ${settingsError.message}`
+        )
+      }
+    } catch (err) {
+      setError(err.message || 'Could not create your project.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const metadataTitle = metadata?.title || metadata?.name
+  const metadataDuration = metadata?.duration
+  const metadataUploader =
+    metadata?.uploader || metadata?.channel || metadata?.creator
+  const metadataPlatform =
+    metadata?.platform || metadata?.extractor_key
+
+  return (
+    <div className="page-content">
+      <section className="page-title-row">
+        <div>
+          <span className="eyebrow">START SOMETHING NEW</span>
+
+          <h1>
+            New Project
+            <span className="accent-dot">.</span>
+          </h1>
+
+          <p>
+            Bring in a video and configure how DaniClip Studio should prepare it.
+          </p>
+        </div>
+      </section>
+
+      {createdProject ? (
+        <section className="content-panel project-success">
+          <div className="success-icon">✓</div>
+
+          <span className="eyebrow">PROJECT CREATED</span>
+
+          <h2>
+            {createdProject.name || projectName || 'Your new project'}
+          </h2>
+
+          <p>Your project has been saved in the local workspace.</p>
+
+          <div className="success-details">
+            <span>Project ID</span>
+            <strong>{createdProject.id}</strong>
+
+            <span>Source type</span>
+            <strong>{createdProject.source_type || sourceMode}</strong>
+
+            <span>Status</span>
+            <strong>{createdProject.status || 'created'}</strong>
+          </div>
+
+          {notice && (
+            <div className="notice-state">{notice}</div>
+          )}
+
+          <div className="form-actions">
+            <NavLink to="/projects" className="primary-button">
+              View My Projects →
+            </NavLink>
+
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => {
+                setCreatedProject(null)
+                setProjectName('')
+                setDescription('')
+                setVideoFile(null)
+                setSourceUrl('')
+                setMetadata(null)
+                setSettings({ ...defaultSettings })
+                setError('')
+                setNotice('')
+              }}
+            >
+              Create Another Project
+            </button>
+          </div>
+        </section>
+      ) : (
+        <form
+          className="new-project-layout"
+          onSubmit={createNewProject}
+        >
+          <div className="new-project-main">
+            <section className="content-panel">
+              <div className="section-heading">
+                <div>
+                  <h2>1. Choose your video source</h2>
+                  <p>
+                    Upload a video from your device or use a supported source URL.
+                  </p>
+                </div>
+              </div>
+
+              <div className="source-tabs">
+                <button
+                  type="button"
+                  className={`source-tab ${sourceMode === 'local' ? 'active' : ''}`}
+                  onClick={() => selectSourceMode('local')}
+                >
+                  <span>▣</span>
+                  <strong>Local Video</strong>
+                  <small>Upload from this device</small>
+                </button>
+
+                <button
+                  type="button"
+                  className={`source-tab ${sourceMode === 'url' ? 'active' : ''}`}
+                  onClick={() => selectSourceMode('url')}
+                >
+                  <span>↗</span>
+                  <strong>Video URL</strong>
+                  <small>Use a supported source link</small>
+                </button>
+              </div>
+
+              {sourceMode === 'local' ? (
+                <div className="upload-area">
+                  <label
+                    className="upload-dropzone"
+                    htmlFor="project-video"
+                  >
+                    <span className="upload-symbol">↑</span>
+
+                    <strong>
+                      {videoFile
+                        ? videoFile.name
+                        : 'Choose a video to upload'}
+                    </strong>
+
+                    <span>
+                      {videoFile
+                        ? `${(videoFile.size / (1024 * 1024)).toFixed(2)} MB · Ready to upload`
+                        : 'Click to browse files on your device'}
+                    </span>
+
+                    <small>
+                      MP4, MOV, MKV, WEBM, M4V or AVI · Maximum 5 GB
+                    </small>
+                  </label>
+
+                  <input
+                    id="project-video"
+                    className="file-input-hidden"
+                    type="file"
+                    accept=".mp4,.mov,.mkv,.webm,.m4v,.avi,video/*"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] || null
+
+                      setVideoFile(file)
+                      resetMessages()
+
+                      if (file && !projectName.trim()) {
+                        setProjectName(
+                          file.name.replace(/\.[^/.]+$/, '')
+                        )
+                      }
+                    }}
+                  />
+
+                  {videoFile && (
+                    <button
+                      type="button"
+                      className="remove-file-button"
+                      onClick={() => {
+                        setVideoFile(null)
+
+                        const fileInput = document.getElementById('project-video')
+                        if (fileInput) fileInput.value = ''
+                      }}
+                    >
+                      Remove selected file
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="url-entry">
+                  <label htmlFor="source-url">
+                    Video source URL
+                  </label>
+
+                  <div className="url-input-row">
+                    <input
+                      id="source-url"
+                      type="url"
+                      placeholder="Paste YouTube, Twitch, Kick, Facebook, Instagram or TikTok URL"
+                      value={sourceUrl}
+                      onChange={(event) => {
+                        setSourceUrl(event.target.value)
+                        setMetadata(null)
+                        resetMessages()
+                      }}
+                    />
+
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={checkUrl}
+                      disabled={checkingUrl || !sourceUrl.trim()}
+                    >
+                      {checkingUrl ? 'Checking...' : 'Check URL'}
+                    </button>
+                  </div>
+
+                  <p className="field-help">
+                    URL checking retrieves source information. Actual video downloading is not available yet.
+                  </p>
+
+                  {metadata && (
+                    <div className="metadata-preview">
+                      <div className="metadata-heading">
+                        <span className="metadata-check">✓</span>
+                        <strong>Source information found</strong>
+                      </div>
+
+                      <div className="metadata-row">
+                        <span>Title</span>
+                        <strong>{metadataTitle || 'Not provided'}</strong>
+                      </div>
+
+                      {metadataUploader && (
+                        <div className="metadata-row">
+                          <span>Channel / Creator</span>
+                          <strong>{metadataUploader}</strong>
+                        </div>
+                      )}
+
+                      {metadataPlatform && (
+                        <div className="metadata-row">
+                          <span>Platform</span>
+                          <strong>{metadataPlatform}</strong>
+                        </div>
+                      )}
+
+                      {metadataDuration != null && (
+                        <div className="metadata-row">
+                          <span>Duration</span>
+                          <strong>
+                            {typeof metadataDuration === 'number'
+                              ? `${Math.floor(metadataDuration / 60)}m ${Math.floor(metadataDuration % 60)}s`
+                              : metadataDuration}
+                          </strong>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+
+            <section className="content-panel">
+              <div className="section-heading">
+                <div>
+                  <h2>2. Project information</h2>
+                  <p>
+                    Give your project a name and optional description.
+                  </p>
+                </div>
+              </div>
+
+              <div className="form-field">
+                <label htmlFor="project-name">Project name</label>
+
+                <input
+                  id="project-name"
+                  type="text"
+                  maxLength={200}
+                  placeholder="e.g. My YouTube Highlights"
+                  value={projectName}
+                  onChange={(event) => setProjectName(event.target.value)}
+                  required={sourceMode === 'local'}
+                />
+              </div>
+
+              <div className="form-field">
+                <label htmlFor="project-description">
+                  Description <span>(optional)</span>
+                </label>
+
+                <textarea
+                  id="project-description"
+                  rows={3}
+                  placeholder="What is this video project about?"
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
+              </div>
+            </section>
+
+            <section className="content-panel">
+              <div className="section-heading">
+                <div>
+                  <h2>3. Clip generation settings</h2>
+                  <p>
+                    Choose your preferred output. You can adjust these settings later.
+                  </p>
+                </div>
+              </div>
+
+              <div className="settings-grid">
+                <div className="form-field">
+                  <label htmlFor="clip-duration">Clip duration</label>
+
+                  <select
+                    id="clip-duration"
+                    value={settings.clip_duration}
+                    onChange={(event) =>
+                      updateSetting('clip_duration', event.target.value)
+                    }
+                  >
+                    <option value="auto">Automatic</option>
+                    <option value="15-30">15–30 seconds</option>
+                    <option value="30-60">30–60 seconds</option>
+                    <option value="60-90">60–90 seconds</option>
+                  </select>
+                </div>
+
+                <div className="form-field">
+                  <label htmlFor="clip-count">Number of clips</label>
+
+                  <select
+                    id="clip-count"
+                    value={settings.number_of_clips}
+                    onChange={(event) =>
+                      updateSetting('number_of_clips', event.target.value)
+                    }
+                  >
+                    <option value="auto">Automatic</option>
+                    <option value="3">3 clips</option>
+                    <option value="5">5 clips</option>
+                    <option value="10">10 clips</option>
+                  </select>
+                </div>
+
+                <div className="form-field">
+                  <label htmlFor="video-format">Video format</label>
+
+                  <select
+                    id="video-format"
+                    value={settings.video_format}
+                    onChange={(event) =>
+                      updateSetting('video_format', event.target.value)
+                    }
+                  >
+                    <option value="9:16">9:16 · Shorts / Reels</option>
+                    <option value="16:9">16:9 · Landscape</option>
+                    <option value="1:1">1:1 · Square</option>
+                  </select>
+                </div>
+
+                <div className="form-field">
+                  <label htmlFor="caption-language">Caption language</label>
+
+                  <select
+                    id="caption-language"
+                    value={settings.caption_language}
+                    onChange={(event) =>
+                      updateSetting('caption_language', event.target.value)
+                    }
+                  >
+                    <option value="english">English</option>
+                  </select>
+
+                  <small className="field-help">
+                    English is supported in the first release.
+                  </small>
+                </div>
+
+                <div className="form-field settings-full-width">
+                  <label htmlFor="viral-style">Clip style</label>
+
+                  <select
+                    id="viral-style"
+                    value={settings.viral_moment_style}
+                    onChange={(event) =>
+                      updateSetting('viral_moment_style', event.target.value)
+                    }
+                  >
+                    <option value="balanced">Balanced</option>
+                    <option value="high_engagement">High engagement</option>
+                    <option value="funny">Funny</option>
+                    <option value="educational">Educational</option>
+                    <option value="gaming">Gaming</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="checkbox-settings">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={settings.generate_titles}
+                    onChange={(event) =>
+                      updateSetting('generate_titles', event.target.checked)
+                    }
+                  />
+
+                  <span>
+                    <strong>Generate titles</strong>
+                    <small>Create suggested titles for clips</small>
+                  </span>
+                </label>
+
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={settings.generate_descriptions}
+                    onChange={(event) =>
+                      updateSetting('generate_descriptions', event.target.checked)
+                    }
+                  />
+
+                  <span>
+                    <strong>Generate descriptions</strong>
+                    <small>Create descriptions for clips</small>
+                  </span>
+                </label>
+
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={settings.generate_tags}
+                    onChange={(event) =>
+                      updateSetting('generate_tags', event.target.checked)
+                    }
+                  />
+
+                  <span>
+                    <strong>Generate tags</strong>
+                    <small>Suggest relevant video tags</small>
+                  </span>
+                </label>
+              </div>
+            </section>
+          </div>
+
+          <aside className="new-project-sidebar">
+            <section className="content-panel project-summary">
+              <span className="eyebrow">PROJECT SUMMARY</span>
+
+              <h2>Ready to create?</h2>
+
+              <p>
+                Review your source and settings before saving your project.
+              </p>
+
+              <div className="summary-divider" />
+
+              <div className="summary-row">
+                <span>Source</span>
+                <strong>
+                  {sourceMode === 'local' ? 'Local video' : 'Video URL'}
+                </strong>
+              </div>
+
+              <div className="summary-row">
+                <span>Video</span>
+                <strong className="summary-value">
+                  {videoFile?.name ||
+                    metadataTitle ||
+                    (sourceMode === 'url' && sourceUrl
+                      ? 'URL entered'
+                      : 'Not selected')}
+                </strong>
+              </div>
+
+              <div className="summary-row">
+                <span>Clip length</span>
+                <strong>
+                  {settings.clip_duration === 'auto'
+                    ? 'Automatic'
+                    : `${settings.clip_duration} sec`}
+                </strong>
+              </div>
+
+              <div className="summary-row">
+                <span>Clips</span>
+                <strong>
+                  {settings.number_of_clips === 'auto'
+                    ? 'Automatic'
+                    : settings.number_of_clips}
+                </strong>
+              </div>
+
+              <div className="summary-row">
+                <span>Format</span>
+                <strong>{settings.video_format}</strong>
+              </div>
+
+              <div className="summary-row">
+                <span>Captions</span>
+                <strong>English</strong>
+              </div>
+
+              <div className="summary-note">
+                <span>ⓘ</span>
+                Creating a project saves your source and settings. Video transcription and clip generation are separate processing steps.
+              </div>
+
+              <button
+                className="primary-button create-project-button"
+                type="submit"
+                disabled={loading || checkingUrl}
+              >
+                {loading ? 'Creating Project...' : 'Create Project →'}
+              </button>
+
+              <small className="privacy-note">
+                Your project is saved in your local workspace.
+              </small>
+            </section>
+          </aside>
+        </form>
+      )}
+
+      {error && (
+        <div className="error-state form-feedback">
+          {error}
+        </div>
+      )}
+
+      {notice && !createdProject && (
+        <div className="notice-state form-feedback">
+          {notice}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PlaceholderPage({ title, description }) {
+  return (
+    <div className="page-content">
+      <section className="page-title-row">
+        <div>
+          <span className="eyebrow">DANICLIP STUDIO</span>
+          <h1>{title}</h1>
+          <p>{description}</p>
+        </div>
+      </section>
+
+      <section className="content-panel">
+        <EmptyState
+          title={`${title} is being built`}
+          description="This workspace will be connected to its real functionality in the upcoming development steps."
+        />
+      </section>
+    </div>
+  )
+}
+
+function App() {
+  const [backendStatus, setBackendStatus] = useState('Connecting...')
+  const [backendMessage, setBackendMessage] = useState('')
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+
+    getBackendStatus()
+      .then((data) => {
+        if (!active) return
+
+        setBackendStatus(data.status || 'Unknown')
+        setBackendMessage(
+          data.message || 'Backend response received.'
+        )
+      })
+      .catch((err) => {
+        if (!active) return
+
+        setBackendStatus('Connection failed')
+        setBackendMessage(
+          err.message || 'Could not connect to backend.'
+        )
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const connected =
+    backendStatus.toLowerCase() === 'running'
+
+  function closeMobileMenu() {
+    setMobileMenuOpen(false)
+  }
+
+  return (
+    <div className="app-shell">
+      {mobileMenuOpen && (
+        <button
+          className="mobile-overlay"
+          aria-label="Close navigation"
+          onClick={closeMobileMenu}
+        />
+      )}
+
+      <aside
+        className={`sidebar ${
+          mobileMenuOpen ? 'sidebar-open' : ''
+        }`}
+      >
+        <div className="brand">
+          <div className="brand-mark">DC</div>
+
+          <div>
+            <div className="brand-name">
+              DaniClip <span>Studio</span>
+            </div>
+
+            <div className="brand-caption">
+              AI VIDEO WORKSPACE
+            </div>
+          </div>
+
+          <button
+            className="mobile-close"
+            onClick={closeMobileMenu}
+            aria-label="Close menu"
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="nav-label">WORKSPACE</div>
+
+        <nav className="side-navigation">
+          {navigation.map((item) => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.path === '/'}
+              onClick={closeMobileMenu}
+              className={({ isActive }) =>
+                `nav-item ${isActive ? 'nav-active' : ''}`
+              }
+            >
+              <span className="nav-icon">{item.icon}</span>
+              <span>{item.name}</span>
+
+              {item.path === '/new-project' && (
+                <span className="nav-plus">＋</span>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="local-card">
+            <span className="local-dot" />
+
+            <div>
+              <strong>Local Workspace</strong>
+              <span>Private · On this device</span>
+            </div>
+          </div>
+
+          <div className="creator-credit">
+            <span>CREATED BY</span>
+            <strong>
+              Danish AI Automation &amp; Software Engineer
+            </strong>
+          </div>
+        </div>
+      </aside>
+
+      <div className="main-area">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              className="menu-toggle"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation"
+            >
+              ☰
+            </button>
+
+            <div>
+              <span className="topbar-kicker">
+                DANICLIP STUDIO
+              </span>
+
+              <div className="topbar-title">
+                Creative Workspace
+              </div>
+            </div>
+          </div>
+
+          <div className="topbar-right">
+            <div
+              className={`backend-indicator ${
+                connected ? 'is-connected' : ''
+              }`}
+            >
+              <span />
+
+              <div>
+                <strong>
+                  {connected
+                    ? 'Backend Connected'
+                    : backendStatus}
+                </strong>
+
+                <small>
+                  {connected
+                    ? 'Local engine online'
+                    : backendMessage}
+                </small>
+              </div>
+            </div>
+
+            <div className="profile-mark">DC</div>
+          </div>
+        </header>
+
+        <main className="main-content">
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+
+            <Route
+              path="/projects"
+              element={<MyProjects />}
+            />
+
+            <Route
+              path="/new-project"
+              element={<NewProject />}
+            />
+
+            <Route
+              path="/ai-viral-clips"
+              element={
+                <PlaceholderPage
+                  title="AI Viral Clips"
+                  description="Discover interesting moments and turn them into short-form clips."
+                />
+              }
+            />
+
+            <Route
+              path="/editor"
+              element={
+                <PlaceholderPage
+                  title="Manual Video Editor"
+                  description="Edit your videos, captions and clip timelines."
+                />
+              }
+            />
+
+            <Route
+              path="/clip-library"
+              element={
+                <PlaceholderPage
+                  title="Clip Library"
+                  description="Review and manage your generated clips."
+                />
+              }
+            />
+
+            <Route
+              path="/activity"
+              element={
+                <PlaceholderPage
+                  title="Activity History"
+                  description="Review recent processing tasks and project activity."
+                />
+              }
+            />
+
+            <Route
+              path="/storage"
+              element={
+                <PlaceholderPage
+                  title="Storage Manager"
+                  description="Manage local projects, media files and backups."
+                />
+              }
+            />
+
+            <Route
+              path="/settings"
+              element={
+                <PlaceholderPage
+                  title="Settings"
+                  description="Configure DaniClip Studio preferences."
+                />
+              }
+            />
+
+            <Route
+              path="/help"
+              element={
+                <PlaceholderPage
+                  title="Help & Support"
+                  description="Find help using DaniClip Studio."
+                />
+              }
+            />
+
+            <Route
+              path="*"
+              element={
+                <PlaceholderPage
+                  title="Page Not Found"
+                  description="The requested page does not exist."
+                />
+              }
+            />
+          </Routes>
+
+          <footer className="app-footer">
+            <span>DaniClip Studio</span>
+            <span>Local-first video creation</span>
+          </footer>
+        </main>
+      </div>
+    </div>
+  )
+}
+
+export default App

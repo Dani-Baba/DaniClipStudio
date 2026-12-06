@@ -2,10 +2,15 @@
 const API_BASE_URL = '/api'
 
 async function apiRequest(endpoint, options = {}) {
+  const isFormData =
+    typeof FormData !== 'undefined' && options.body instanceof FormData
+
   const config = {
     ...options,
     headers: {
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.body && !isFormData
+        ? { 'Content-Type': 'application/json' }
+        : {}),
       ...options.headers,
     },
   }
@@ -15,9 +20,7 @@ async function apiRequest(endpoint, options = {}) {
   try {
     response = await fetch(`${API_BASE_URL}${endpoint}`, config)
   } catch {
-    throw new Error(
-      'Unable to connect to DaniClip Studio backend.'
-    )
+    throw new Error('Unable to connect to DaniClip Studio backend.')
   }
 
   if (response.status === 204) {
@@ -33,10 +36,13 @@ async function apiRequest(endpoint, options = {}) {
   }
 
   if (!response.ok) {
+    const detail = data?.detail
     const message =
-      data?.detail ||
-      data?.message ||
-      `Request failed with status ${response.status}`
+      typeof detail === 'string'
+        ? detail
+        : detail?.message ||
+          data?.message ||
+          `Request failed with status ${response.status}`
 
     throw new Error(message)
   }
@@ -76,6 +82,56 @@ export function deleteProject(projectId) {
   return apiRequest(`/projects/${projectId}`, {
     method: 'DELETE',
   })
+}
+
+// Source URL Metadata
+export function getSourceMetadata(sourceUrl) {
+  return apiRequest('/source-intake/metadata', {
+    method: 'POST',
+    body: JSON.stringify({
+      source_url: sourceUrl,
+    }),
+  })
+}
+
+// Create Project from Supported URL
+export function createProjectFromUrl(sourceUrl) {
+  return apiRequest('/source-intake/project', {
+    method: 'POST',
+    body: JSON.stringify({
+      source_url: sourceUrl,
+    }),
+  })
+}
+
+// Upload Local Video
+export function uploadLocalVideo({
+  projectName,
+  description = '',
+  videoFile,
+}) {
+  const formData = new FormData()
+
+  formData.append('project_name', projectName)
+  formData.append('description', description)
+  formData.append('video', videoFile)
+
+  return apiRequest('/local-upload/projects/', {
+    method: 'POST',
+    body: formData,
+  })
+}
+
+// Project Generation Settings
+export function saveProjectGenerationSettings(projectId, settings) {
+  return apiRequest(`/projects/${projectId}/settings/`, {
+    method: 'PUT',
+    body: JSON.stringify(settings),
+  })
+}
+
+export function getProjectGenerationSettings(projectId) {
+  return apiRequest(`/projects/${projectId}/settings/`)
 }
 
 // Processing Jobs

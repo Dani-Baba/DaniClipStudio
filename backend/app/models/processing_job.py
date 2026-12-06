@@ -18,6 +18,10 @@ class ProcessingJob(SQLModel, table=True):
     total_clips: int = Field(default=0)
     completed_clips: int = Field(default=0)
 
+    # Maximum source download resolution:
+    # 480p, 720p or 1080p. Default is 1080p.
+    download_quality: str = Field(default="1080p")
+
     error_message: Optional[str] = None
 
     created_at: datetime = Field(
