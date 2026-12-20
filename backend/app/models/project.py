@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -14,6 +13,9 @@ class Project(SQLModel, table=True):
     source_type: Optional[str] = None
     source_path: Optional[str] = None
     source_url: Optional[str] = None
+
+    # Permanently saved project thumbnail image path.
+    thumbnail_path: Optional[str] = None
 
     status: str = Field(default="created", index=True)
 

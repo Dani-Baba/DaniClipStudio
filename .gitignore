@@ -1,48 +1,170 @@
 
-# Python virtual environments
+# Python environments
 .venv/
 venv/
 env/
 
-# Python cache
+# Python cache and test artifacts
 __pycache__/
 *.py[cod]
-*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-# Environment variables and secrets
+# Secrets and environment files
 .env
 .env.*
 !.env.example
 
-# Database and user data
+# User data and databases
 DaniClip-Data/
+**/DaniClip-Data/
 *.db
 *.sqlite
 *.sqlite3
 
-# Backup files
+# Backups and old replacement files
+**/*backup*/
+**/*_before_*.*
 *.bak
 *.backup
+*.old
 
-# Generated media and temporary files
+# Personal and generated media
 *.mp4
 *.mkv
 *.mov
-*.wav
+*.avi
+*.webm
+*.m4v
 *.mp3
+*.wav
+*.flac
+*.aac
+*.ogg
 *.tmp
 *.temp
 
-# Frontend dependencies and build output
+# AI models and large model assets
+**/models/
+*.onnx
+*.pt
+*.pth
+*.safetensors
+
+# Temporary test data
+backend/test_chunks/
+backend/inspection*.txt
+
+# Frontend dependencies and builds
 node_modules/
 dist/
+dist-ssr/
+*.local
 
 # Logs
 *.log
 logs/
 
-# Editor and operating system files
+# Build artifacts
+build/
+out/
+*.spec
+
+# Editors and operating systems
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Additional editor backups
+*.backup.*
+*.original.*
+frontend/powershell
+
+# Historical source backup copies
+*.before-*
+*.before_*
+*_before_*.*
+*_backup_*.py
+*_box_backup.py
+*.phase1_backup
+
+# Temporary caption and rendering experiments
+backend/_test_*.py
+backend/_*_test/
+backend/_*_test
+backend/_box_*
+backend/_glass_*
+backend/_pop_*
+backend/*_check.png
+backend/*_frame*.png
+backend/*.ass
+
+# Temporary patch and experiment scripts
+backend/*patch*.py
+backend/daniclip_pop_*.py
+backend/integrate_*.py
+backend/render_box_clip20_preview.py
+backend/fix_glass_filter.py
+backend/update_pop_font_match.py
+backend/_audit_render_configs.py
+backend/_inspect_box_real_clip.py
+backend/_caption_render_service_pop_fixed.py
+
+# Historical backups
+*.phase1_*_backup
+*.numbering_backup_*
+*.before-*
+*.before_*
+
+# Accidental command-line files
+backend/0x2FFF
+backend/available_width
+backend/ccls
+backend/cd
+backend/cls
+backend/curl
+backend/dict
+backend/dict[str
+backend/findstr
+backend/float
+backend/list[list[dict]]
+backend/list[str]
+backend/maximum
+backend/str
+backend/tuple[int
+backend/type
+frontend/cd
+frontend/cls
+
+# Caption service backup
+backend/app/services/caption_render_service_backup.py
+
+# Temporary glass panel tests
+backend/box_glass_visual_test/
+backend/glass_panel_1080p_test/
+backend/glass_panel_test/
+backend/glass_mask_test.png
+backend/glass_rounded_mask_test.png
+
+# Temporary test scripts and patches
+backend/test_box_glass_ffmpeg.py
+backend/apply_auto_transcription_patch.ps1
+
+# Accidental command-line artifacts
+backend/dict[str
+backend/list[list[dict]]
+backend/list[str]
+backend/tuple[int
+
+# Root-level experimental copies
+caption_render_service_pop_box.py
+render_preset_service_pop_box.py
+
+backend/dict[str
+backend/list[list[dict]]
+backend/list[str]
+backend/tuple[int

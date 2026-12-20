@@ -1,12 +1,12 @@
 
 import { useEffect, useState } from 'react'
-import { Routes, Route } from 'react-router'
+import { Routes, Route, Navigate } from 'react-router'
 
 import Dashboard from './pages/Dashboard'
 import MyProjects from './pages/MyProjects'
 import ProjectDetails from './pages/ProjectDetails'
 import NewProject from './pages/NewProject'
-import AIViralClips from './pages/AIViralClips'
+import ProcessingWorkspace from './pages/ProcessingWorkspace'
 import ManualVideoEditor from './pages/ManualVideoEditor'
 import ClipLibrary from './pages/ClipLibrary'
 import ActivityHistory from './pages/ActivityHistory'
@@ -88,34 +88,48 @@ function App() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
 
-        {/* Project Management */}
+        {/* Projects */}
         <Route path="/projects" element={<MyProjects />} />
         <Route
           path="/projects/:projectId"
           element={<ProjectDetails />}
         />
+        <Route
+          path="/projects/:projectId/processing"
+          element={<ProcessingWorkspace />}
+        />
 
         {/* Project Editing */}
         <Route
           path="/projects/:projectId/edit"
-          element={<PlaceholderPage
-            title="Edit Project"
-            description="Project editing page is coming next."
-          />}
+          element={
+            <PlaceholderPage
+              title="Edit Project"
+              description="Project editing page is coming next."
+            />
+          }
         />
 
         {/* Project Generation Settings */}
         <Route
           path="/projects/:projectId/settings"
-          element={<PlaceholderPage
-            title="Generation Settings"
-            description="Project generation settings page is coming next."
-          />}
+          element={
+            <PlaceholderPage
+              title="Generation Settings"
+              description="Project generation settings page is coming next."
+            />
+          }
         />
 
         {/* Main Workspace */}
         <Route path="/new-project" element={<NewProject />} />
-        <Route path="/ai-viral-clips" element={<AIViralClips />} />
+
+        {/* Legacy route */}
+        <Route
+          path="/ai-viral-clips"
+          element={<Navigate to="/new-project" replace />}
+        />
+
         <Route path="/editor" element={<ManualVideoEditor />} />
 
         {/* Library */}

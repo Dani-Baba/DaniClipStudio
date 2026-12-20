@@ -1,5 +1,6 @@
 
 import uuid
+import logging
 from pathlib import Path
 from typing import Optional
 
@@ -12,12 +13,17 @@ from app.services.storage_service import (
     ensure_project_storage,
     get_project_directory,
 )
+from app.services.project_thumbnail_service import (
+    generate_project_thumbnail,
+)
 
 
 router = APIRouter(
     prefix="/local-upload",
     tags=["Local Video Upload"],
 )
+
+logger = logging.getLogger(__name__)
 
 # Maximum upload size: 5 GB
 MAX_UPLOAD_SIZE = 5 * 1024 * 1024 * 1024
@@ -44,6 +50,8 @@ async def create_project_with_video_upload(
 ):
     """
     Create a local-video project and safely save its source file.
+    Thumbnail generation is best-effort and never blocks a
+    successful video upload.
     """
 
     project_name = project_name.strip()
@@ -144,6 +152,34 @@ async def create_project_with_video_upload(
         session.commit()
         session.refresh(project)
 
+        # Generate a persistent thumbnail after upload is committed.
+        # Failure here must never turn a successful upload into an error.
+        try:
+            thumbnail_path = generate_project_thumbnail(
+                project.id,
+                final_file,
+            )
+
+            if thumbnail_path is not None:
+                project.thumbnail_path = str(thumbnail_path.resolve())
+
+                session.add(project)
+                session.commit()
+                session.refresh(project)
+
+                logger.info(
+                    "[LOCAL UPLOAD] Project %s thumbnail saved.",
+                    project.id,
+                )
+
+        except Exception:
+            session.rollback()
+
+            logger.exception(
+                "[LOCAL UPLOAD] Thumbnail generation failed for project %s.",
+                project.id,
+            )
+
         return {
             "success": True,
             "message": "Local video uploaded and project created successfully.",
@@ -152,6 +188,7 @@ async def create_project_with_video_upload(
                 "name": project.name,
                 "source_type": project.source_type,
                 "source_path": project.source_path,
+                "thumbnail_path": project.thumbnail_path,
                 "status": project.status,
                 "created_at": project.created_at,
             },
@@ -191,7 +228,7 @@ async def create_project_with_video_upload(
             session.delete(project)
             session.commit()
 
-        print(f"[LOCAL UPLOAD] Upload failed: {exc}")
+        logger.exception("[LOCAL UPLOAD] Upload failed: %s", exc)
 
         raise HTTPException(
             status_code=500,

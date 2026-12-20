@@ -84,6 +84,16 @@ export function deleteProject(projectId) {
   })
 }
 
+// Project Source Video
+export function getProjectSourceVideoUrl(projectId) {
+  return `${API_BASE_URL}/projects/${projectId}/source-video`
+}
+
+// Persistent Project Thumbnail
+export function getProjectThumbnailUrl(projectId) {
+  return `${API_BASE_URL}/projects/${projectId}/thumbnail`
+}
+
 // Source URL Metadata
 export function getSourceMetadata(sourceUrl) {
   return apiRequest('/source-intake/metadata', {
@@ -94,12 +104,16 @@ export function getSourceMetadata(sourceUrl) {
   })
 }
 
-// Create Project from Supported URL
-export function createProjectFromUrl(sourceUrl) {
+// Create Project and Automatically Queue Source Download
+export function createProjectFromUrl(
+  sourceUrl,
+  downloadQuality = '1080p'
+) {
   return apiRequest('/source-intake/project', {
     method: 'POST',
     body: JSON.stringify({
       source_url: sourceUrl,
+      download_quality: downloadQuality,
     }),
   })
 }
@@ -135,8 +149,13 @@ export function getProjectGenerationSettings(projectId) {
 }
 
 // Processing Jobs
-export function getProcessingJobs() {
-  return apiRequest('/processing-jobs/')
+export function getProcessingJobs(projectId) {
+  const query =
+    projectId == null
+      ? ''
+      : `?project_id=${encodeURIComponent(projectId)}`
+
+  return apiRequest(`/processing-jobs/${query}`)
 }
 
 export function getProcessingJob(jobId) {
@@ -157,13 +176,53 @@ export function updateProcessingJob(jobId, jobData) {
   })
 }
 
+export function cancelProcessingJob(jobId) {
+  return apiRequest(`/processing-jobs/${jobId}/cancel`, {
+    method: 'POST',
+  })
+}
+
+// Start Transcription + Automatic Visual Analysis + Fusion
+export function startProjectTranscription(projectId) {
+  return apiRequest(
+    `/processing-jobs/projects/${projectId}/transcription`,
+    {
+      method: 'POST',
+    }
+  )
+}
+
+// Generate Clips
+export function generateProjectClips(projectId) {
+  return apiRequest(`/processing-jobs/projects/${projectId}/generate`, {
+    method: 'POST',
+  })
+}
+
+// Original Transcripts (Read Only)
+export function getProjectTranscripts(projectId) {
+  return apiRequest(`/captions/projects/${projectId}/transcripts`)
+}
+
+export function getOriginalTranscript(transcriptId) {
+  return apiRequest(`/captions/transcripts/${transcriptId}`)
+}
+
 // Generated Clips
-export function getGeneratedClips() {
-  return apiRequest('/generated-clips/')
+export function getGeneratedClips(projectId) {
+  const query = projectId
+    ? `?project_id=${encodeURIComponent(projectId)}`
+    : ''
+
+  return apiRequest(`/generated-clips/${query}`)
 }
 
 export function getGeneratedClip(clipId) {
   return apiRequest(`/generated-clips/${clipId}`)
+}
+
+export function getGeneratedClipVideoUrl(clipId) {
+  return `${API_BASE_URL}/generated-clips/${clipId}/video`
 }
 
 export function createGeneratedClip(clipData) {
@@ -184,6 +243,17 @@ export function deleteGeneratedClip(clipId) {
   return apiRequest(`/generated-clips/${clipId}`, {
     method: 'DELETE',
   })
+}
+
+// Individual Clip Re-render
+export function rerenderGeneratedClip(projectId, clipId, settings) {
+  return apiRequest(
+    `/processing-jobs/projects/${projectId}/clips/${clipId}/rerender`,
+    {
+      method: 'POST',
+      body: JSON.stringify(settings),
+    }
+  )
 }
 
 // Application Settings

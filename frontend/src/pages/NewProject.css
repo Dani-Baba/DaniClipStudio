@@ -1088,3 +1088,630 @@
     width: 100%;
   }
 }
+
+/* =========================================
+   SOURCE DOWNLOAD & TRANSCRIPTION TRACKING
+========================================= */
+
+.new-project-page .np-processing-panel {
+  margin: 22px 0;
+  padding: 19px;
+  border: 1px solid var(--border, #292737);
+  border-radius: 14px;
+  background: rgba(139, 92, 246, 0.045);
+  text-align: left;
+}
+
+.new-project-page .np-processing-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  color: var(--accent-bright, #b49aff);
+}
+
+.new-project-page .np-processing-heading > svg {
+  flex: 0 0 auto;
+}
+
+.new-project-page .np-processing-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.new-project-page .np-processing-heading h3 {
+  margin: 0 0 4px;
+  color: var(--text-primary, #eeeaf7);
+  font-size: 14px;
+}
+
+.new-project-page .np-processing-heading p {
+  margin: 0;
+  color: var(--text-muted, #77758a);
+  font-size: 11px;
+}
+
+.new-project-page .np-job-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border: 1px solid var(--border, #292737);
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.new-project-page .status-processing {
+  color: #b49aff;
+  background: rgba(139, 92, 246, 0.1);
+}
+
+.new-project-page .status-queued {
+  color: #fcd34d;
+  background: rgba(252, 211, 77, 0.07);
+}
+
+.new-project-page .status-completed {
+  color: #6ee7b7;
+  background: rgba(110, 231, 183, 0.08);
+}
+
+.new-project-page .status-failed,
+.new-project-page .status-interrupted {
+  color: #fca5a5;
+  background: rgba(248, 113, 113, 0.08);
+}
+
+.new-project-page .status-cancelled,
+.new-project-page .status-cancelling {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.new-project-page .np-progress-track {
+  width: 100%;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.new-project-page .np-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8058e8, #b49aff);
+  transition: width 0.35s ease;
+}
+
+.new-project-page .np-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 9px;
+  color: var(--text-muted, #77758a);
+  font-size: 11px;
+}
+
+.new-project-page .np-progress-meta strong {
+  color: var(--accent-bright, #b49aff);
+}
+
+.new-project-page .np-job-error {
+  margin: 12px 0 0;
+  color: var(--red, #fca5a5);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.new-project-page .np-cancel-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 37px;
+  margin-top: 15px;
+  padding: 8px 13px;
+  border: 1px solid rgba(252, 165, 165, 0.25);
+  border-radius: 9px;
+  background: rgba(248, 113, 113, 0.07);
+  color: #fca5a5;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.new-project-page .np-cancel-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.new-project-page .np-download-quality {
+  margin-top: 12px;
+}
+
+.new-project-page .np-download-quality label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+@media (max-width: 560px) {
+  .new-project-page .np-processing-panel {
+    padding: 14px;
+  }
+
+  .new-project-page .np-processing-heading {
+    flex-wrap: wrap;
+  }
+
+  .new-project-page .np-processing-heading .np-job-status {
+    margin-left: 30px;
+  }
+}
+
+
+/* =========================================
+   SELECTED FILE — REMOVE BUTTON FIX
+========================================= */
+
+.new-project-page .np-remove-file {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 39px;
+  height: auto;
+  margin: 12px 0 0 auto;
+  padding: 9px 14px;
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  border-radius: 9px;
+  background: rgba(248, 113, 113, 0.09);
+  color: #fca5a5;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.new-project-page .np-remove-file:hover {
+  background: rgba(248, 113, 113, 0.17);
+  border-color: rgba(248, 113, 113, 0.6);
+  transform: translateY(-1px);
+}
+
+.new-project-page .np-remove-file:focus-visible {
+  outline: 2px solid #b49aff;
+  outline-offset: 3px;
+}
+
+.new-project-page .np-remove-file svg {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 560px) {
+  .new-project-page .np-remove-file {
+    min-height: 40px;
+    padding: 9px 12px;
+  }
+}
+
+/* =========================================
+   BOX CAPTION APPEARANCE — POPUP SETTINGS
+========================================= */
+
+.new-project-page .np-caption-style-field {
+  position: relative;
+  min-width: 0;
+}
+
+.new-project-page .np-box-appearance-wrap {
+  position: relative;
+  width: 100%;
+  margin-top: 5px;
+}
+
+.new-project-page .np-box-appearance-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 13px;
+  border: 1px solid rgba(155, 122, 245, 0.32);
+  border-radius: 11px;
+  background: rgba(139, 92, 246, 0.09);
+  color: var(--text-primary, #eeeaf7);
+  text-align: left;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.new-project-page .np-box-appearance-trigger:hover {
+  border-color: #9b7af5;
+  background: rgba(139, 92, 246, 0.15);
+}
+
+.new-project-page .np-box-appearance-trigger > span:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.new-project-page .np-box-appearance-trigger strong {
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.new-project-page .np-box-appearance-trigger small {
+  color: var(--text-muted, #77758a);
+  font-size: 10px;
+}
+
+.new-project-page .np-box-appearance-chevron {
+  color: #b49aff;
+  font-size: 19px;
+  transition: transform 0.2s ease;
+}
+
+.new-project-page .np-box-appearance-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+/* POPUP CARD */
+
+.new-project-page .np-box-appearance-popover {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 9px);
+  left: 0;
+  width: min(390px, calc(100vw - 48px));
+  max-height: min(540px, 70vh);
+  padding: 17px;
+  overflow-y: auto;
+  border: 1px solid rgba(155, 122, 245, 0.35);
+  border-radius: 15px;
+  background: #151320;
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.48),
+    0 0 25px rgba(139, 92, 246, 0.09);
+  animation: np-box-popup-enter 0.18s ease both;
+}
+
+@keyframes np-box-popup-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.new-project-page .np-box-appearance-popover::-webkit-scrollbar {
+  width: 6px;
+}
+
+.new-project-page .np-box-appearance-popover::-webkit-scrollbar-thumb {
+  border-radius: 10px;
+  background: #51446f;
+}
+
+/* POPUP HEADER */
+
+.new-project-page .np-box-popover-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 13px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.new-project-page .np-box-popover-heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.new-project-page .np-box-popover-heading strong {
+  color: #eeeaf7;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.new-project-page .np-box-popover-heading small {
+  color: #8e899f;
+  font-size: 10px;
+}
+
+.new-project-page .np-box-popover-close {
+  display: flex;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #373247;
+  border-radius: 8px;
+  background: #211d2d;
+  color: #c9c1dc;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.new-project-page .np-box-popover-close:hover {
+  border-color: #9b7af5;
+  color: white;
+}
+
+/* SETTING GROUPS */
+
+.new-project-page .np-box-setting-group {
+  margin-bottom: 16px;
+}
+
+.new-project-page .np-box-setting-label {
+  display: block;
+  margin-bottom: 9px;
+  color: #c9c2d9;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+/* BACKGROUND PRESETS */
+
+.new-project-page .np-box-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.new-project-page .np-box-preset {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 43px;
+  padding: 8px 9px;
+  border: 1px solid #343044;
+  border-radius: 9px;
+  background: #1b1926;
+  color: #c9c4d5;
+  font-size: 10px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  transition: 0.18s ease;
+}
+
+.new-project-page .np-box-preset:hover {
+  border-color: #7860b8;
+  background: #242032;
+}
+
+.new-project-page .np-box-preset.active {
+  border-color: #a78bfa;
+  background: rgba(139, 92, 246, 0.16);
+  color: #e6dcff;
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.12);
+}
+
+.new-project-page .np-box-preset-swatch {
+  flex: 0 0 25px;
+  width: 25px;
+  height: 25px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 7px;
+}
+
+/* COLOR AND RANGE CONTROLS */
+
+.new-project-page .np-box-control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 13px;
+  min-height: 43px;
+  margin-top: 9px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.new-project-page .np-box-control-row > label {
+  color: #c9c4d5;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.new-project-page .np-box-control-row input[type="color"] {
+  flex: 0 0 37px;
+  width: 37px;
+  height: 29px;
+  min-height: 29px;
+  padding: 3px;
+  border: 1px solid #51476a;
+  border-radius: 7px;
+  background: #211d2d;
+  cursor: pointer;
+}
+
+.new-project-page .np-box-control-row > div {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.new-project-page .np-box-control-row input[type="range"] {
+  flex: 1;
+  width: 100%;
+  min-width: 50px;
+  height: 5px;
+  min-height: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  background: #393247;
+  accent-color: #a78bfa;
+  cursor: pointer;
+}
+
+.new-project-page .np-box-control-row > div > strong {
+  flex: 0 0 auto;
+  min-width: 39px;
+  color: #c4adff;
+  font-size: 10px;
+  text-align: right;
+}
+
+/* BORDER SWITCH */
+
+.new-project-page .np-box-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
+  cursor: pointer;
+}
+
+.new-project-page .np-box-switch-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.new-project-page .np-box-switch-row strong {
+  color: #eeeaf7;
+  font-size: 11px;
+}
+
+.new-project-page .np-box-switch-row small {
+  color: #8e899f;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.new-project-page .np-box-switch-row input[type="checkbox"] {
+  flex: 0 0 17px;
+  width: 17px;
+  height: 17px;
+  min-height: 17px;
+  padding: 0;
+  accent-color: #9b7af5;
+  cursor: pointer;
+}
+
+/* MOBILE POPUP */
+
+@media (max-width: 560px) {
+  .new-project-page .np-box-appearance-popover {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: calc(100vw - 28px);
+    max-width: 390px;
+    max-height: 78vh;
+    transform: translate(-50%, -50%);
+    animation: np-box-mobile-enter 0.18s ease both;
+  }
+
+  @keyframes np-box-mobile-enter {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -47%);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, -50%);
+    }
+  }
+
+  .new-project-page .np-box-preset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+
+/* =========================================
+   BOX APPEARANCE — CENTERED FLOATING MODAL
+========================================= */
+
+/* Remove the page animation's persistent transform
+   so fixed popup positioning can use the viewport. */
+   .new-project-page {
+    animation-fill-mode: none;
+  }
+
+  /* Center the popup above the page content */
+  .new-project-page .np-box-appearance-popover {
+    position: fixed;
+    z-index: 9999;
+    top: 50%;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+
+    width: min(430px, calc(100vw - 32px));
+    max-width: 430px;
+    max-height: min(680px, calc(100vh - 40px));
+    overflow-y: auto;
+
+    margin: 0;
+    transform: translate(-50%, -50%);
+    border: 1px solid rgba(167, 139, 250, 0.48);
+    border-radius: 16px;
+    background: #151320;
+
+    box-shadow:
+      0 24px 80px rgba(0, 0, 0, 0.72),
+      0 0 35px rgba(139, 92, 246, 0.16);
+
+    animation: np-box-centered-enter 0.2s ease both;
+  }
+
+  @keyframes np-box-centered-enter {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -47%);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, -50%);
+    }
+  }
+
+  /* Keep the card within smaller screens */
+  @media (max-width: 560px) {
+    .new-project-page .np-box-appearance-popover {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: calc(100vw - 28px);
+      max-width: 430px;
+      max-height: calc(100vh - 32px);
+      transform: translate(-50%, -50%);
+    }
+  }

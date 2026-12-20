@@ -1,4 +1,4 @@
-
+﻿
 import shutil
 import subprocess
 import uuid
@@ -17,6 +17,7 @@ from app.models.project import Project
 from app.models.processing_job import ProcessingJob
 
 from app.services.source_metadata_service import identify_source
+from app.services.project_thumbnail_service import generate_project_thumbnail
 
 from app.services.storage_service import (
     ensure_project_storage,
@@ -837,10 +838,21 @@ def process_download_job(job_id: int) -> dict[str, Any]:
                 job.completed_at = datetime.now(timezone.utc)
                 job.error_message = None
 
+                # Create transcription in the same transaction
+                # as successful download completion.
+                transcription_job = ProcessingJob(
+                    project_id=project_id,
+                    job_type="transcription",
+                    status="queued",
+                    progress=0,
+                )
+
                 session.add(project)
                 session.add(job)
+                session.add(transcription_job)
 
                 session.commit()
+                session.refresh(transcription_job)
 
         if cancelled:
             _cleanup_download_files(
@@ -862,6 +874,42 @@ def process_download_job(job_id: int) -> dict[str, Any]:
                 "status": "cancelled",
             }
 
+        # Generate and persist the project thumbnail.
+        # This is deliberately separate from download completion:
+        # thumbnail failure must never fail a successful download.
+        try:
+            generated_thumbnail = generate_project_thumbnail(
+                project_id,
+                final_file,
+            )
+
+            if generated_thumbnail:
+                with Session(engine) as session:
+                    project = session.get(Project, project_id)
+
+                    if project:
+                        project.thumbnail_path = str(
+                            generated_thumbnail.resolve()
+                        )
+                        session.add(project)
+                        session.commit()
+
+                        print(
+                            f"[THUMBNAIL] Project {project_id} "
+                            f"thumbnail saved: {generated_thumbnail}"
+                        )
+            else:
+                print(
+                    f"[THUMBNAIL] Could not generate thumbnail "
+                    f"for project {project_id}. Download remains successful."
+                )
+
+        except Exception as thumbnail_error:
+            print(
+                f"[THUMBNAIL] Thumbnail generation failed for "
+                f"project {project_id}: {thumbnail_error}"
+            )
+
         print(
             f"[DOWNLOAD] Job {job_id} completed. Saved: {final_file}"
         )
@@ -875,6 +923,7 @@ def process_download_job(job_id: int) -> dict[str, Any]:
             "maximum_height": max_height,
             "source_path": str(final_file.resolve()),
             "size_bytes": final_file.stat().st_size,
+            "transcription_job_id": transcription_job.id,
         }
 
     except DownloadCancelledError as exc:

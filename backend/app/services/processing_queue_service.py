@@ -1,4 +1,4 @@
-
+﻿
 import asyncio
 from asyncio import QueueEmpty
 
@@ -16,6 +16,11 @@ from app.services.source_download_service import (
     process_download_job,
 )
 
+from app.services.generation_render_service import (
+    process_generation_job,
+    process_clip_rerender_job,
+)
+
 
 _queue: asyncio.Queue[int | None] | None = None
 _worker_task: asyncio.Task | None = None
@@ -24,14 +29,12 @@ _worker_task: asyncio.Task | None = None
 SUPPORTED_JOB_TYPES = {
     "download",
     "transcription",
+    "generation",
+    "clip_rerender",
 }
 
 
-def _get_job_details(
-    job_id: int,
-) -> tuple[str, str] | None:
-    """Retrieve a job type and current status before dispatching."""
-
+def _get_job_details(job_id: int) -> tuple[str, str] | None:
     with Session(engine) as session:
         job = session.get(ProcessingJob, job_id)
 
@@ -42,13 +45,6 @@ def _get_job_details(
 
 
 async def _processing_worker_loop() -> None:
-    """
-    Process download and transcription jobs sequentially.
-
-    Only one heavy job runs at a time.
-    None is the graceful shutdown signal.
-    """
-
     if _queue is None:
         raise RuntimeError("Processing queue is not initialized.")
 
@@ -66,14 +62,11 @@ async def _processing_worker_loop() -> None:
             job_details = _get_job_details(job_id)
 
             if job_details is None:
-                print(
-                    f"[QUEUE] Job {job_id} no longer exists. Skipping."
-                )
+                print(f"[QUEUE] Job {job_id} no longer exists. Skipping.")
                 continue
 
             job_type, job_status = job_details
 
-            # Cancelled or otherwise non-queued jobs must not start.
             if job_status != "queued":
                 print(
                     f"[QUEUE] Job {job_id} is {job_status}. "
@@ -88,19 +81,49 @@ async def _processing_worker_loop() -> None:
                 )
                 continue
 
-            print(
-                f"[QUEUE] Processing {job_type} job {job_id}."
-            )
+            print(f"[QUEUE] Processing {job_type} job {job_id}.")
 
             if job_type == "download":
-                await asyncio.to_thread(
+                download_result = await asyncio.to_thread(
                     process_download_job,
                     job_id,
                 )
 
+                if (
+                    isinstance(download_result, dict)
+                    and download_result.get("status") == "completed"
+                ):
+                    transcription_job_id = (
+                        download_result.get("transcription_job_id")
+                    )
+
+                    if isinstance(transcription_job_id, int):
+                        try:
+                            await enqueue_transcription_job(
+                                transcription_job_id
+                            )
+                        except Exception as enqueue_error:
+                            print(
+                                f"[QUEUE] Transcription job "
+                                f"{transcription_job_id} could not "
+                                f"be enqueued: {enqueue_error}"
+                            )
+
             elif job_type == "transcription":
                 await asyncio.to_thread(
                     process_transcription_job,
+                    job_id,
+                )
+
+            elif job_type == "generation":
+                await asyncio.to_thread(
+                    process_generation_job,
+                    job_id,
+                )
+
+            elif job_type == "clip_rerender":
+                await asyncio.to_thread(
+                    process_clip_rerender_job,
                     job_id,
                 )
 
@@ -132,11 +155,6 @@ async def _processing_worker_loop() -> None:
 
 
 async def start_processing_queue() -> None:
-    """
-    Restore pending download and transcription jobs from SQLite
-    and start the shared sequential worker.
-    """
-
     global _queue, _worker_task
 
     if _worker_task is not None and not _worker_task.done():
@@ -161,9 +179,7 @@ async def start_processing_queue() -> None:
         for job in pending_jobs:
             _queue.put_nowait(job.id)
 
-    print(
-        f"[QUEUE] Restored pending jobs: {len(pending_jobs)}"
-    )
+    print(f"[QUEUE] Restored pending jobs: {len(pending_jobs)}")
 
     _worker_task = asyncio.create_task(
         _processing_worker_loop()
@@ -171,18 +187,12 @@ async def start_processing_queue() -> None:
 
 
 async def enqueue_processing_job(job_id: int) -> None:
-    """
-    Add an existing queued download or transcription job.
-    """
-
     if (
         isinstance(job_id, bool)
         or not isinstance(job_id, int)
         or job_id < 1
     ):
-        raise ValueError(
-            "job_id must be a positive integer."
-        )
+        raise ValueError("job_id must be a positive integer.")
 
     if _queue is None or _worker_task is None:
         raise RuntimeError(
@@ -198,14 +208,10 @@ async def enqueue_processing_job(job_id: int) -> None:
         job = session.get(ProcessingJob, job_id)
 
         if not job:
-            raise ValueError(
-                f"Processing job {job_id} not found."
-            )
+            raise ValueError(f"Processing job {job_id} not found.")
 
         if job.job_type not in SUPPORTED_JOB_TYPES:
-            raise ValueError(
-                f"Unsupported job type: {job.job_type}"
-            )
+            raise ValueError(f"Unsupported job type: {job.job_type}")
 
         if job.status != "queued":
             raise RuntimeError(
@@ -219,25 +225,14 @@ async def enqueue_processing_job(job_id: int) -> None:
 
     await _queue.put(job_id)
 
-    print(
-        f"[QUEUE] {job_type} job {job_id} added to queue."
-    )
+    print(f"[QUEUE] {job_type} job {job_id} added to queue.")
 
 
 async def enqueue_transcription_job(job_id: int) -> None:
-    """
-    Backward-compatible transcription queue function.
-    """
-
     with Session(engine) as session:
         job = session.get(ProcessingJob, job_id)
 
-        if not job:
-            raise ValueError(
-                f"Processing job {job_id} not found."
-            )
-
-        if job.job_type != "transcription":
+        if not job or job.job_type != "transcription":
             raise ValueError(
                 "Only transcription jobs can use this function."
             )
@@ -246,19 +241,10 @@ async def enqueue_transcription_job(job_id: int) -> None:
 
 
 async def enqueue_download_job(job_id: int) -> None:
-    """
-    Add an existing queued download job.
-    """
-
     with Session(engine) as session:
         job = session.get(ProcessingJob, job_id)
 
-        if not job:
-            raise ValueError(
-                f"Processing job {job_id} not found."
-            )
-
-        if job.job_type != "download":
+        if not job or job.job_type != "download":
             raise ValueError(
                 "Only download jobs can use this function."
             )
@@ -266,21 +252,37 @@ async def enqueue_download_job(job_id: int) -> None:
     await enqueue_processing_job(job_id)
 
 
-async def stop_processing_queue() -> None:
-    """
-    Finish the active job, preserve pending jobs in SQLite,
-    and stop without cancelling an active processing thread.
-    """
+async def enqueue_generation_job(job_id: int) -> None:
+    with Session(engine) as session:
+        job = session.get(ProcessingJob, job_id)
 
+        if not job or job.job_type != "generation":
+            raise ValueError(
+                "Only generation jobs can use this function."
+            )
+
+    await enqueue_processing_job(job_id)
+
+
+async def enqueue_clip_rerender_job(job_id: int) -> None:
+    with Session(engine) as session:
+        job = session.get(ProcessingJob, job_id)
+
+        if not job or job.job_type != "clip_rerender":
+            raise ValueError(
+                "Only clip re-render jobs can use this function."
+            )
+
+    await enqueue_processing_job(job_id)
+
+
+async def stop_processing_queue() -> None:
     global _queue, _worker_task
 
     if _queue is None or _worker_task is None:
         return
 
     if not _worker_task.done():
-
-        # Remove pending IDs from memory only.
-        # Their database status remains queued.
         while True:
             try:
                 _queue.get_nowait()
@@ -288,7 +290,6 @@ async def stop_processing_queue() -> None:
             except QueueEmpty:
                 break
 
-        # The active job finishes before this signal.
         _queue.put_nowait(None)
 
         await _worker_task

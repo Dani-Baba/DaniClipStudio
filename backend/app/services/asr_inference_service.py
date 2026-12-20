@@ -275,6 +275,7 @@ def create_recognizer(config: dict[str, Any]):
 def transcribe_project_audio_chunks(
     session: Session,
     project_id: int,
+    progress_callback=None,
 ) -> dict[str, Any]:
     """
     Transcribe all prepared project audio chunks.
@@ -285,6 +286,8 @@ def transcribe_project_audio_chunks(
         Original-timeline timestamped words,
         full transcript and performance information.
     """
+
+    total_pipeline_start = time.perf_counter()
 
     if (
         isinstance(project_id, bool)
@@ -368,6 +371,11 @@ def transcribe_project_audio_chunks(
     total_inference_seconds = 0.0
     total_chunk_audio_seconds = 0.0
 
+    total_audio_read_seconds = 0.0
+    total_stream_setup_seconds = 0.0
+    total_waveform_accept_seconds = 0.0
+    total_postprocess_seconds = 0.0
+
     for index, item in enumerate(chunk_items):
 
         chunk_number = index + 1
@@ -379,6 +387,8 @@ def transcribe_project_audio_chunks(
             f"Transcribing {chunk_path.name}..."
         )
 
+        audio_read_start = time.perf_counter()
+
         try:
             audio, actual_sample_rate = sf.read(
                 str(chunk_path),
@@ -388,6 +398,10 @@ def transcribe_project_audio_chunks(
             raise ASRInferenceError(
                 f"Could not read {chunk_path.name}: {exc}"
             ) from exc
+
+        total_audio_read_seconds += (
+            time.perf_counter() - audio_read_start
+        )
 
         if audio.ndim != 1:
             raise ASRInferenceError(
@@ -406,11 +420,19 @@ def transcribe_project_audio_chunks(
 
         chunk_duration = len(audio) / sample_rate
 
+        stream_setup_start = time.perf_counter()
         stream = recognizer.create_stream()
+        total_stream_setup_seconds += (
+            time.perf_counter() - stream_setup_start
+        )
 
+        waveform_accept_start = time.perf_counter()
         stream.accept_waveform(
             sample_rate,
             audio,
+        )
+        total_waveform_accept_seconds += (
+            time.perf_counter() - waveform_accept_start
         )
 
         inference_start = time.perf_counter()
@@ -420,6 +442,8 @@ def transcribe_project_audio_chunks(
         inference_seconds = (
             time.perf_counter() - inference_start
         )
+
+        postprocess_start = time.perf_counter()
 
         result = stream.result
 
@@ -502,6 +526,10 @@ def transcribe_project_audio_chunks(
 
         final_words.extend(retained_words)
 
+        total_postprocess_seconds += (
+            time.perf_counter() - postprocess_start
+        )
+
         token_count = len(result.tokens)
 
         total_tokens += token_count
@@ -526,6 +554,14 @@ def transcribe_project_audio_chunks(
             f"Kept: {len(retained_words)} | "
             f"Time: {inference_seconds:.2f}s"
         )
+
+        if progress_callback is not None:
+            progress_callback(
+                completed_chunks=chunk_number,
+                total_chunks=len(chunk_items),
+            )
+
+    finalization_start = time.perf_counter()
 
     final_words.sort(
         key=lambda word: (
@@ -557,6 +593,14 @@ def transcribe_project_audio_chunks(
         word["word"] for word in database_words
     )
 
+    total_postprocess_seconds += (
+        time.perf_counter() - finalization_start
+    )
+
+    total_pipeline_seconds = (
+        time.perf_counter() - total_pipeline_start
+    )
+
     real_time_factor = (
         total_inference_seconds / audio_duration
     )
@@ -569,6 +613,21 @@ def transcribe_project_audio_chunks(
         "model_name": config["asr_model_name"],
         "model_version": config["asr_model_version"],
         "model_load_seconds": round(model_load_seconds, 3),
+        "total_pipeline_seconds": round(
+            total_pipeline_seconds, 3
+        ),
+        "audio_read_seconds": round(
+            total_audio_read_seconds, 3
+        ),
+        "stream_setup_seconds": round(
+            total_stream_setup_seconds, 3
+        ),
+        "waveform_accept_seconds": round(
+            total_waveform_accept_seconds, 3
+        ),
+        "postprocess_seconds": round(
+            total_postprocess_seconds, 3
+        ),
         "total_chunk_audio_seconds": round(
             total_chunk_audio_seconds, 3
         ),
@@ -591,6 +650,11 @@ def transcribe_project_audio_chunks(
     print("Total chunks:", len(chunk_items))
     print("Total words:", len(database_words))
     print("Inference time:", round(total_inference_seconds, 2), "seconds")
+    print("Audio read time:", round(total_audio_read_seconds, 2), "seconds")
+    print("Stream setup time:", round(total_stream_setup_seconds, 2), "seconds")
+    print("Waveform acceptance time:", round(total_waveform_accept_seconds, 2), "seconds")
+    print("Post-processing time:", round(total_postprocess_seconds, 2), "seconds")
+    print("Total ASR pipeline time:", round(total_pipeline_seconds, 2), "seconds")
     print("Real-time factor:", round(real_time_factor, 3))
 
     return report

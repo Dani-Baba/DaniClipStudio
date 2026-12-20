@@ -3,8 +3,7 @@ import { useState } from 'react'
 import {
   Settings2, Monitor, Cpu, Languages, Video, Captions,
   HardDrive, Info, RotateCcw, Sparkles, Check,
-  Smartphone, Layers, Gamepad2, Maximize, Zap,
-  Save, ShieldCheck
+  Smartphone, Zap, ShieldCheck
 } from 'lucide-react'
 import './Settings.css'
 
@@ -18,14 +17,11 @@ const defaultSettings = {
   clipDuration: 'Auto',
   clipCount: 'Auto',
   aspectRatio: '9:16',
-  defaultLayout: 'Auto Detect',
+  defaultLayout: 'Blur Background',
   hookEnabled: true,
   captionsEnabled: true,
   captionLanguage: 'English',
-  captionFont: 'Arial',
-  captionSize: 'Medium',
   captionPosition: 'Bottom Center',
-  highlightColor: '#FFD54A',
   autoBackup: true,
 }
 
@@ -38,40 +34,6 @@ const sections = [
   { id: 'captions', label: 'Captions', icon: Captions },
   { id: 'storage', label: 'Storage & Backup', icon: HardDrive },
   { id: 'about', label: 'About', icon: Info },
-]
-
-const layouts = [
-  {
-    id: 'Auto Detect',
-    name: 'AI Auto Detect',
-    description: 'AI recommends the most suitable layout',
-    icon: Sparkles,
-    tag: 'Recommended',
-  },
-  {
-    id: 'Blur Background',
-    name: 'Blur Background',
-    description: 'Blurred background with centered video',
-    icon: Smartphone,
-  },
-  {
-    id: 'Streamer + Gameplay',
-    name: 'Streamer + Gameplay',
-    description: 'Streamer on top, gameplay below',
-    icon: Gamepad2,
-  },
-  {
-    id: 'Split Screen',
-    name: 'Split Screen',
-    description: 'Two video sections in one frame',
-    icon: Layers,
-  },
-  {
-    id: 'Full Screen + Captions',
-    name: 'Full Screen',
-    description: 'Full video with animated captions',
-    icon: Maximize,
-  },
 ]
 
 function SettingRow({ title, description, children }) {
@@ -187,11 +149,19 @@ function Settings() {
               </SettingRow>
 
               <SettingRow title="Startup page" description="Choose the page shown when the app opens">
-                <SelectControl value={settings.startupPage} onChange={(v) => updateSetting('startupPage', v)} options={['Dashboard', 'New Project', 'AI Viral Clips', 'My Projects']} />
+                <SelectControl
+                  value={settings.startupPage}
+                  onChange={(v) => updateSetting('startupPage', v)}
+                  options={['Dashboard', 'New Project', 'AI Viral Clips', 'My Projects']}
+                />
               </SettingRow>
 
               <SettingRow title="Default theme" description="Choose your preferred interface appearance">
-                <SelectControl value={settings.theme} onChange={(v) => updateSetting('theme', v)} options={['Dark', 'Light', 'System']} />
+                <SelectControl
+                  value={settings.theme}
+                  onChange={(v) => updateSetting('theme', v)}
+                  options={['Dark', 'Light', 'System']}
+                />
               </SettingRow>
             </div>
           )}
@@ -243,11 +213,19 @@ function Settings() {
               </div>
 
               <SettingRow title="Processing mode" description="Choose local or cloud-based AI processing">
-                <SelectControl value={settings.processingMode} onChange={(v) => updateSetting('processingMode', v)} options={['Offline', 'Online']} />
+                <SelectControl
+                  value={settings.processingMode}
+                  onChange={(v) => updateSetting('processingMode', v)}
+                  options={['Offline', 'Online']}
+                />
               </SettingRow>
 
               <SettingRow title="Performance profile" description="Balance processing speed and system resources">
-                <SelectControl value={settings.performance} onChange={(v) => updateSetting('performance', v)} options={['Balanced', 'Performance', 'Low Resource']} />
+                <SelectControl
+                  value={settings.performance}
+                  onChange={(v) => updateSetting('performance', v)}
+                  options={['Balanced', 'Performance', 'Low Resource']}
+                />
               </SettingRow>
 
               <div className="settings-info-note">
@@ -268,10 +246,14 @@ function Settings() {
               </div>
 
               <SettingRow title="Transcription language" description="Language used for speech recognition">
-                <SelectControl value={settings.transcriptionLanguage} onChange={(v) => updateSetting('transcriptionLanguage', v)} options={['English']} />
+                <SelectControl
+                  value={settings.transcriptionLanguage}
+                  onChange={(v) => updateSetting('transcriptionLanguage', v)}
+                  options={['English']}
+                />
               </SettingRow>
 
-              <SettingRow title="Recognition model" description="Current planned offline transcription model">
+              <SettingRow title="Recognition model" description="Current offline transcription model">
                 <div className="settings-static-value">Parakeet TDT 0.6B v2 INT8</div>
               </SettingRow>
 
@@ -294,57 +276,42 @@ function Settings() {
                 </div>
 
                 <SettingRow title="Default clip duration" description="Preferred length of generated clips">
-                  <SelectControl value={settings.clipDuration} onChange={(v) => updateSetting('clipDuration', v)} options={['Auto', '15–30 seconds', '30–60 seconds', '60–90 seconds']} />
+                  <SelectControl
+                    value={settings.clipDuration}
+                    onChange={(v) => updateSetting('clipDuration', v)}
+                    options={['Auto', '15–30 seconds', '30–60 seconds', '60–90 seconds']}
+                  />
                 </SettingRow>
 
                 <SettingRow title="Number of clips" description="How many clips should be generated">
-                  <SelectControl value={settings.clipCount} onChange={(v) => updateSetting('clipCount', v)} options={['Auto', '3 clips', '5 clips', '10 clips']} />
+                  <SelectControl
+                    value={settings.clipCount}
+                    onChange={(v) => updateSetting('clipCount', v)}
+                    options={['Auto', '3 clips', '5 clips', '10 clips']}
+                  />
                 </SettingRow>
 
                 <SettingRow title="Aspect ratio" description="Default video dimensions">
-                  <SelectControl value={settings.aspectRatio} onChange={(v) => updateSetting('aspectRatio', v)} options={['9:16', '16:9', '1:1']} />
+                  <SelectControl
+                    value={settings.aspectRatio}
+                    onChange={(v) => updateSetting('aspectRatio', v)}
+                    options={['9:16', '16:9', '1:1']}
+                  />
                 </SettingRow>
               </div>
 
               <div className="settings-card">
                 <div className="settings-card-heading">
-                  <Sparkles size={19} />
+                  <Smartphone size={19} />
                   <div>
                     <h3>Default Clip Layout</h3>
-                    <p>Choose the visual arrangement used as your default.</p>
+                    <p>The currently supported layout for generated clips.</p>
                   </div>
                 </div>
 
-                <div className="settings-layout-grid">
-                  {layouts.map((layout) => {
-                    const Icon = layout.icon
-                    const selected = settings.defaultLayout === layout.id
-
-                    return (
-                      <button
-                        key={layout.id}
-                        className={`settings-layout-option ${selected ? 'selected' : ''}`}
-                        onClick={() => updateSetting('defaultLayout', layout.id)}
-                      >
-                        <div className="settings-layout-visual">
-                          <Icon size={27} />
-                          {selected && <span className="settings-layout-check"><Check size={13} /></span>}
-                        </div>
-                        <div className="settings-layout-copy">
-                          <div className="settings-layout-name">
-                            {layout.name}
-                            {layout.tag && <span>{layout.tag}</span>}
-                          </div>
-                          <p>{layout.description}</p>
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-
-                <div className="settings-info-note">
-                  AI layout detection and live preview will be connected to the clip generation workflow later.
-                </div>
+                <SettingRow title="Active layout" description="Additional layouts will appear after implementation and testing">
+                  <div className="settings-static-value">Blur Background</div>
+                </SettingRow>
               </div>
 
               <div className="settings-card">
@@ -356,7 +323,10 @@ function Settings() {
                   </div>
                 </div>
                 <SettingRow title="Enable opening hook" description="Show a short attention-grabbing text hook">
-                  <Toggle checked={settings.hookEnabled} onChange={(v) => updateSetting('hookEnabled', v)} />
+                  <Toggle
+                    checked={settings.hookEnabled}
+                    onChange={(v) => updateSetting('hookEnabled', v)}
+                  />
                 </SettingRow>
               </div>
             </>
@@ -368,43 +338,35 @@ function Settings() {
                 <Captions size={19} />
                 <div>
                   <h3>Caption Preferences</h3>
-                  <p>Customize the default subtitle appearance.</p>
+                  <p>Configure the available caption options.</p>
                 </div>
               </div>
 
-              <SettingRow title="Enable captions" description="Include captions in generated clips">
-                <Toggle checked={settings.captionsEnabled} onChange={(v) => updateSetting('captionsEnabled', v)} />
+              <SettingRow title="Enable captions" description="Include generated captions in clips">
+                <Toggle
+                  checked={settings.captionsEnabled}
+                  onChange={(v) => updateSetting('captionsEnabled', v)}
+                />
               </SettingRow>
 
-              <SettingRow title="Caption language" description="Language for displayed captions">
-                <SelectControl value={settings.captionLanguage} onChange={(v) => updateSetting('captionLanguage', v)} options={['English']} />
+              <SettingRow title="Caption language" description="Language used for generated captions">
+                <SelectControl
+                  value={settings.captionLanguage}
+                  onChange={(v) => updateSetting('captionLanguage', v)}
+                  options={['English']}
+                />
               </SettingRow>
 
-              <SettingRow title="Caption font" description="Default subtitle font">
-                <SelectControl value={settings.captionFont} onChange={(v) => updateSetting('captionFont', v)} options={['Arial', 'Inter', 'Roboto', 'Montserrat']} />
+              <SettingRow title="Caption position" description="Where generated captions appear in the video">
+                <SelectControl
+                  value={settings.captionPosition}
+                  onChange={(v) => updateSetting('captionPosition', v)}
+                  options={['Bottom Center', 'Center', 'Top Center']}
+                />
               </SettingRow>
 
-              <SettingRow title="Caption size" description="Default subtitle text size">
-                <SelectControl value={settings.captionSize} onChange={(v) => updateSetting('captionSize', v)} options={['Small', 'Medium', 'Large', 'Extra Large']} />
-              </SettingRow>
-
-              <SettingRow title="Caption position" description="Where captions appear in the video">
-                <SelectControl value={settings.captionPosition} onChange={(v) => updateSetting('captionPosition', v)} options={['Bottom Center', 'Center', 'Top Center']} />
-              </SettingRow>
-
-              <SettingRow title="Highlight color" description="Color used for highlighted caption words">
-                <div className="settings-color-control">
-                  <input type="color" value={settings.highlightColor} onChange={(e) => updateSetting('highlightColor', e.target.value)} />
-                  <span>{settings.highlightColor.toUpperCase()}</span>
-                </div>
-              </SettingRow>
-
-              <div className="settings-caption-preview">
-                <span>CAPTION PREVIEW</span>
-                <div style={{ fontFamily: settings.captionFont, fontSize: settings.captionSize === 'Small' ? 14 : settings.captionSize === 'Large' ? 23 : settings.captionSize === 'Extra Large' ? 28 : 18 }}>
-                  This is your <strong style={{ color: settings.highlightColor }}>caption</strong> style
-                </div>
-                <small>{settings.captionPosition}</small>
+              <div className="settings-info-note">
+                Only the Default caption style is currently available. Additional visual styles will be added after their rendering is implemented and tested.
               </div>
             </div>
           )}
@@ -424,7 +386,10 @@ function Settings() {
               </SettingRow>
 
               <SettingRow title="Automatic backups" description="Preference for scheduled local backups">
-                <Toggle checked={settings.autoBackup} onChange={(v) => updateSetting('autoBackup', v)} />
+                <Toggle
+                  checked={settings.autoBackup}
+                  onChange={(v) => updateSetting('autoBackup', v)}
+                />
               </SettingRow>
 
               <div className="settings-info-note">
@@ -452,7 +417,7 @@ function Settings() {
 
           <div className="settings-footer-note">
             <Info size={15} />
-            Preferences currently apply within this page session only. Persistent saving will be implemented later.
+            Preferences currently apply within this page session only. Persistent saving and integration with generation settings are not yet implemented.
           </div>
         </main>
       </div>

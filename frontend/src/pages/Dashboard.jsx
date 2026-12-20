@@ -23,7 +23,6 @@ export default function Dashboard() {
 
   return (
     <div className="dashboard-page">
-
       <section className="dashboard-welcome">
         <div>
           <span className="dashboard-eyebrow">
@@ -103,7 +102,6 @@ export default function Dashboard() {
       </section>
 
       <section className="dashboard-stat-grid">
-
         <div className="dashboard-stat-card">
           <div className="dashboard-stat-top">
             <div className="dashboard-stat-icon purple">
@@ -160,11 +158,9 @@ export default function Dashboard() {
             Your projects stay on your device
           </div>
         </div>
-
       </section>
 
       <section className="dashboard-recent-panel">
-
         <div className="dashboard-section-heading">
           <div>
             <span className="dashboard-section-eyebrow">
@@ -209,8 +205,11 @@ export default function Dashboard() {
         {!loading && !error && projects.length > 0 && (
           <div className="dashboard-project-list">
             {projects.slice(0, 5).map((project) => (
-              <div className="dashboard-project-row" key={project.id}>
-
+              <NavLink
+                to={`/projects/${project.id}`}
+                className="dashboard-project-row"
+                key={project.id}
+              >
                 <div className="dashboard-project-icon">
                   <Video size={21} />
                 </div>
@@ -228,16 +227,13 @@ export default function Dashboard() {
                 </div>
 
                 <StatusBadge status={project.status} />
-
-              </div>
+              </NavLink>
             ))}
           </div>
         )}
-
       </section>
 
       <section className="dashboard-quick-section">
-
         <div className="dashboard-section-heading">
           <div>
             <span className="dashboard-section-eyebrow">
@@ -249,7 +245,6 @@ export default function Dashboard() {
         </div>
 
         <div className="dashboard-quick-grid">
-
           <NavLink to="/new-project" className="dashboard-quick-card">
             <div className="dashboard-quick-icon purple">
               <Plus size={23} />
@@ -263,14 +258,14 @@ export default function Dashboard() {
             <ArrowRight className="dashboard-quick-arrow" size={18} />
           </NavLink>
 
-          <NavLink to="/ai-viral-clips" className="dashboard-quick-card">
+          <NavLink to="/projects" className="dashboard-quick-card">
             <div className="dashboard-quick-icon blue">
-              <Scissors size={23} />
+              <FolderKanban size={23} />
             </div>
 
             <div>
-              <strong>AI Viral Clips</strong>
-              <span>Explore automatic clip creation</span>
+              <strong>My Projects</strong>
+              <span>Open your source videos and generated clips</span>
             </div>
 
             <ArrowRight className="dashboard-quick-arrow" size={18} />
@@ -288,10 +283,8 @@ export default function Dashboard() {
 
             <ArrowRight className="dashboard-quick-arrow" size={18} />
           </NavLink>
-
         </div>
       </section>
-
     </div>
   )
 }

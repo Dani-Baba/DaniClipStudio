@@ -30,6 +30,9 @@ from app.routers.source_intake import router as source_intake_router
 from app.routers.captions import router as captions_router
 from app.routers.local_upload import router as local_upload_router
 
+# Phase 1: Render templates API
+from app.routers.render_templates import router as render_templates_router
+
 # Backup services
 from app.services.backup_service import (
     ensure_recent_automatic_backup,
@@ -45,77 +48,105 @@ from app.services.processing_queue_service import (
     stop_processing_queue,
 )
 
+# Generation database migration
+from app.services.generation_migration_service import (
+    migrate_generation_database,
+)
+
 
 def run_database_migrations():
     """
-    Safely add and normalize the download_quality column.
+    Safely migrate existing database columns.
 
-    Supported values:
-    480p, 720p and 1080p.
-
-    Maximum permitted download quality is 1080p.
+    Includes:
+    - ProcessingJob download_quality
+    - Project thumbnail_path
+    - Generation settings columns
+    - GeneratedClip metadata and rendering settings
     """
 
     inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
 
-    if "processingjob" not in inspector.get_table_names():
+    # ProcessingJob download quality migration.
+    if "processingjob" not in existing_tables:
         print(
             "[DATABASE] ProcessingJob table not found. "
-            "Migration skipped."
+            "Download quality migration skipped."
         )
-        return
+    else:
+        existing_columns = {
+            column["name"]
+            for column in inspector.get_columns("processingjob")
+        }
 
-    existing_columns = {
-        column["name"]
-        for column in inspector.get_columns("processingjob")
-    }
+        if "download_quality" not in existing_columns:
+            with engine.begin() as connection:
+                connection.exec_driver_sql(
+                    """
+                    ALTER TABLE processingjob
+                    ADD COLUMN download_quality
+                    VARCHAR NOT NULL DEFAULT '1080p'
+                    """
+                )
 
-    if "download_quality" not in existing_columns:
+            print(
+                "[DATABASE] Added processingjob.download_quality "
+                "with 1080p default."
+            )
+        else:
+            print(
+                "[DATABASE] download_quality column already exists."
+            )
 
+        # Normalize old or unsupported values.
         with engine.begin() as connection:
-
-            connection.exec_driver_sql(
+            result = connection.exec_driver_sql(
                 """
-                ALTER TABLE processingjob
-                ADD COLUMN download_quality
-                VARCHAR NOT NULL DEFAULT '1080p'
+                UPDATE processingjob
+                SET download_quality = '1080p'
+                WHERE download_quality IS NULL
+                   OR download_quality NOT IN (
+                       '480p',
+                       '720p',
+                       '1080p'
+                   )
                 """
             )
 
+            normalized_count = result.rowcount
+
         print(
-            "[DATABASE] Added processingjob.download_quality "
-            "with 1080p default."
+            f"[DATABASE] Invalid download quality values "
+            f"normalized: {normalized_count}"
         )
 
+    # Project thumbnail path migration.
+    if "project" not in existing_tables:
+        print("[DATABASE] Project table not found. Thumbnail migration skipped.")
     else:
+        project_columns = {
+            column["name"]
+            for column in inspector.get_columns("project")
+        }
 
-        print(
-            "[DATABASE] download_quality column already exists."
-        )
+        if "thumbnail_path" not in project_columns:
+            with engine.begin() as connection:
+                connection.exec_driver_sql(
+                    """
+                    ALTER TABLE project
+                    ADD COLUMN thumbnail_path VARCHAR
+                    """
+                )
 
-    # Normalize old or unsupported values.
-    # Valid 480p, 720p and 1080p values remain unchanged.
-    with engine.begin() as connection:
+            print("[DATABASE] Added project.thumbnail_path successfully.")
+        else:
+            print("[DATABASE] Project thumbnail_path column already exists.")
 
-        result = connection.exec_driver_sql(
-            """
-            UPDATE processingjob
-            SET download_quality = '1080p'
-            WHERE download_quality IS NULL
-               OR download_quality NOT IN (
-                   '480p',
-                   '720p',
-                   '1080p'
-               )
-            """
-        )
+    # Add generation-related columns without deleting existing data.
+    migrate_generation_database()
 
-        normalized_count = result.rowcount
-
-    print(
-        f"[DATABASE] Invalid download quality values "
-        f"normalized: {normalized_count}"
-    )
+    print("[DATABASE] All database migrations completed.")
 
 
 @asynccontextmanager
@@ -184,6 +215,9 @@ app.include_router(app_settings_router)
 app.include_router(source_intake_router)
 app.include_router(captions_router)
 app.include_router(local_upload_router)
+
+# Phase 1: Register render templates API.
+app.include_router(render_templates_router)
 
 
 @app.get("/")
