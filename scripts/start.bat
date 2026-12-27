@@ -6,7 +6,11 @@ title DaniClip Studio Launcher
 set "ROOT=%~dp0.."
 set "BACKEND=%ROOT%\backend"
 set "PYTHON=%BACKEND%\.venv\Scripts\python.exe"
+set "RUNTIME=%ROOT%\Runtime"
 set "APP_URL=http://127.0.0.1:8000"
+
+rem Prefer DaniClip's private runtimes; do not modify Windows system PATH.
+set "PATH=%RUNTIME%\Python311;%RUNTIME%\node;%RUNTIME%\ffmpeg\bin;%PATH%"
 
 echo.
 echo ==========================================

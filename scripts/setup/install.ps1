@@ -16,6 +16,19 @@ $ModelsDirectory = Join-Path $Data "models"
 $LogDirectory = Join-Path $Data "logs"
 $LogFile = Join-Path $LogDirectory "setup.log"
 
+$RuntimeRoot = Join-Path $InstallRoot "Runtime"
+$PythonRoot = Join-Path $RuntimeRoot "Python311"
+$NodeRoot = Join-Path $RuntimeRoot "node"
+$FfmpegRoot = Join-Path $RuntimeRoot "ffmpeg"
+
+$PythonArchiveUrl = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.11.18+20261215-x86_64-pc-windows-msvc-install_only.tar.gz"
+$PythonArchiveSha256 = "5a58e2f6b1dae96d8c6494b9d6452ef428498a6513a6097a157a6569f7aeb489"
+$NodeArchiveUrl = "https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip"
+$NodeArchiveSha256 = "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc"
+$FfmpegArchiveUrl = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
+$FfmpegChecksumUrl = "$FfmpegArchiveUrl.sha256"
+
+
 $ModelName = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
 $Model = Join-Path $ModelsDirectory $ModelName
 $ModelUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$ModelName.tar.bz2"
@@ -71,55 +84,238 @@ function Refresh-Path {
     $env:Path = ($pathEntries | Select-Object -Unique) -join ';'
 }
 
-function Get-Python311 {
-    if (Test-Command "py") {
-        try {
-            $result = & py -3.11 --version 2>$null
 
-            if ($LASTEXITCODE -eq 0 -and $result -match "Python 3\.11") {
-                return "py -3.11"
-            }
-        }
-        catch {}
-    }
+function Get-ArchiveSha256 {
+    param([string]$Path)
 
-    if (Test-Command "python") {
-        try {
-            $path = (Get-Command python).Source
-            $result = & $path --version 2>$null
-
-            if ($LASTEXITCODE -eq 0 -and $result -match "Python 3\.11") {
-                return $path
-            }
-        }
-        catch {}
-    }
-
-    return $null
+    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
-function Install-WingetPackage {
+function Download-VerifiedArchive {
     param(
-        [string]$PackageId,
+        [string]$Url,
+        [string]$Destination,
+        [string]$ExpectedSha256,
         [string]$DisplayName
     )
 
-    if (-not (Test-Command "winget")) {
-        Stop-Setup "winget is unavailable. Install Microsoft App Installer, then run setup.bat again."
+    Write-Host "Downloading $DisplayName..."
+    Invoke-WebRequest -Uri $Url -OutFile $Destination -UseBasicParsing -TimeoutSec 1800
+
+    if (-not (Test-Path -LiteralPath $Destination -PathType Leaf)) {
+        Stop-Setup "$DisplayName download did not produce an archive."
     }
 
-    Write-Step "Installing missing component: $DisplayName"
+    $actualHash = Get-ArchiveSha256 -Path $Destination
+    if ($actualHash -ne $ExpectedSha256.ToLowerInvariant()) {
+        Stop-Setup "$DisplayName SHA-256 verification failed. The archive has been preserved for inspection."
+    }
+}
 
-    & winget install --id $PackageId --exact --silent `
-        --accept-package-agreements `
-        --accept-source-agreements `
-        --disable-interactivity
+function Install-PortablePython {
+    if (Test-Path -LiteralPath $PythonRoot) {
+        $existingPython = Join-Path $PythonRoot "python.exe"
+        if (-not (Test-Path -LiteralPath $existingPython -PathType Leaf)) {
+            Stop-Setup "Runtime\Python311 already exists but is incomplete. It has been preserved; repair it manually before retrying."
+        }
 
+        $existingVersion = & $existingPython --version 2>&1
+        if ($LASTEXITCODE -ne 0 -or $existingVersion -notmatch "^Python 3\.11\.") {
+            Stop-Setup "Runtime\Python311 exists but is not a working Python 3.11 installation. It has been preserved."
+        }
+
+        & $existingPython -m pip --version *> $null
+        if ($LASTEXITCODE -ne 0) {
+            Stop-Setup "Runtime\Python311 is missing pip or pip failed validation. Existing files have been preserved."
+        }
+
+        Write-Host "Existing portable Python: $existingVersion"
+        return
+    }
+
+    $work = Join-Path $RuntimeRoot (".daniclip-python-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $work | Out-Null
+    $archive = Join-Path $work "python.tar.gz"
+
+    Download-VerifiedArchive -Url $PythonArchiveUrl -Destination $archive `
+        -ExpectedSha256 $PythonArchiveSha256 -DisplayName "Python 3.11.18"
+
+    Write-Step "Extracting portable Python 3.11.18"
+    & tar.exe -xzf $archive -C $work
     if ($LASTEXITCODE -ne 0) {
-        Stop-Setup "Could not install $DisplayName."
+        Stop-Setup "Python archive extraction failed. Temporary files have been preserved."
     }
 
-    Refresh-Path
+    $extracted = Join-Path $work "python"
+    $extractedPython = Join-Path $extracted "python.exe"
+    if (-not (Test-Path -LiteralPath $extractedPython -PathType Leaf)) {
+        Stop-Setup "Python archive did not contain the expected python\python.exe file."
+    }
+
+    $version = & $extractedPython --version 2>&1
+    if ($LASTEXITCODE -ne 0 -or $version -notmatch "^Python 3\.11\.18") {
+        Stop-Setup "Downloaded Python failed version validation."
+    }
+
+    & $extractedPython -m pip --version *> $null
+    if ($LASTEXITCODE -ne 0) {
+        Stop-Setup "Downloaded Python archive does not have a working pip module."
+    }
+
+    & $extractedPython -m venv (Join-Path $work "venv-test")
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $work "venv-test\Scripts\python.exe"))) {
+        Stop-Setup "Downloaded Python failed virtual-environment validation."
+    }
+
+    if (Test-Path -LiteralPath $PythonRoot) {
+        Stop-Setup "Runtime\Python311 appeared during installation. No existing files were overwritten."
+    }
+
+    Move-Item -LiteralPath $extracted -Destination $PythonRoot
+    Remove-Item -LiteralPath $work -Recurse -Force
+
+    Write-Host "Portable Python installed: $version" -ForegroundColor Green
+}
+
+function Install-PortableNode {
+    if (Test-Path -LiteralPath $NodeRoot) {
+        $existingNode = Join-Path $NodeRoot "node.exe"
+        $existingNpm = Join-Path $NodeRoot "npm.cmd"
+        if (-not (Test-Path -LiteralPath $existingNode -PathType Leaf) -or
+            -not (Test-Path -LiteralPath $existingNpm -PathType Leaf)) {
+            Stop-Setup "Runtime\node already exists but is incomplete. It has been preserved."
+        }
+
+        & $existingNode --version *> $null
+        if ($LASTEXITCODE -ne 0) {
+            Stop-Setup "Existing Runtime\node failed validation. It has been preserved."
+        }
+
+        & $existingNpm --version *> $null
+        if ($LASTEXITCODE -ne 0) {
+            Stop-Setup "Existing Runtime\node npm failed validation. It has been preserved."
+        }
+
+        Write-Host "Existing portable Node: $(& $existingNode --version); npm: $(& $existingNpm --version)"
+        return
+    }
+
+    $work = Join-Path $RuntimeRoot (".daniclip-node-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $work | Out-Null
+    $archive = Join-Path $work "node.zip"
+
+    Download-VerifiedArchive -Url $NodeArchiveUrl -Destination $archive `
+        -ExpectedSha256 $NodeArchiveSha256 -DisplayName "Node.js 24.24.0"
+
+    Write-Step "Extracting portable Node.js and npm"
+    Expand-Archive -LiteralPath $archive -DestinationPath $work -Force
+    $extracted = Get-ChildItem -LiteralPath $work -Directory |
+        Where-Object { $_.Name -like "node-v24.24.0-win-x64" } |
+        Select-Object -First 1
+
+    if (-not $extracted -or
+        -not (Test-Path -LiteralPath (Join-Path $extracted.FullName "node.exe") -PathType Leaf) -or
+        -not (Test-Path -LiteralPath (Join-Path $extracted.FullName "npm.cmd") -PathType Leaf)) {
+        Stop-Setup "Node.js archive did not contain the expected node.exe and npm.cmd files."
+    }
+
+    if (Test-Path -LiteralPath $NodeRoot) {
+        Stop-Setup "Runtime\node appeared during installation. No existing files were overwritten."
+    }
+
+    Move-Item -LiteralPath $extracted.FullName -Destination $NodeRoot
+    Remove-Item -LiteralPath $work -Recurse -Force
+
+    $nodeVersion = & (Join-Path $NodeRoot "node.exe") --version
+    $npmVersion = & (Join-Path $NodeRoot "npm.cmd") --version
+    if ($LASTEXITCODE -ne 0 -or $nodeVersion -ne "v24.24.0") {
+        Stop-Setup "Installed portable Node.js failed version validation."
+    }
+
+    Write-Host "Portable Node installed: $nodeVersion; npm: $npmVersion" -ForegroundColor Green
+}
+
+function Install-PortableFfmpeg {
+    $ffmpegExe = Join-Path $FfmpegRoot "bin\ffmpeg.exe"
+    $ffprobeExe = Join-Path $FfmpegRoot "bin\ffprobe.exe"
+
+    if (Test-Path -LiteralPath $FfmpegRoot) {
+        if (-not (Test-Path -LiteralPath $ffmpegExe -PathType Leaf) -or
+            -not (Test-Path -LiteralPath $ffprobeExe -PathType Leaf)) {
+            Stop-Setup "Runtime\ffmpeg already exists but is incomplete. It has been preserved."
+        }
+
+        & $ffmpegExe -version *> $null
+        if ($LASTEXITCODE -ne 0) {
+            Stop-Setup "Existing portable FFmpeg failed validation. It has been preserved."
+        }
+
+        & $ffprobeExe -version *> $null
+        if ($LASTEXITCODE -ne 0) {
+            Stop-Setup "Existing portable FFprobe failed validation. It has been preserved."
+        }
+
+        Write-Host "Existing portable FFmpeg and FFprobe are available."
+        return
+    }
+
+    $work = Join-Path $RuntimeRoot (".daniclip-ffmpeg-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $work | Out-Null
+    $archive = Join-Path $work "ffmpeg.zip"
+    $checksumFile = Join-Path $work "ffmpeg.sha256"
+
+    Write-Host "Downloading FFmpeg 9.1 Essentials archive..."
+    Invoke-WebRequest -Uri $FfmpegArchiveUrl -OutFile $archive -UseBasicParsing -TimeoutSec 1800
+    Invoke-WebRequest -Uri $FfmpegChecksumUrl -OutFile $checksumFile -UseBasicParsing -TimeoutSec 60
+
+    if (-not (Test-Path -LiteralPath $archive -PathType Leaf) -or
+        -not (Test-Path -LiteralPath $checksumFile -PathType Leaf)) {
+        Stop-Setup "FFmpeg archive or checksum download failed. Temporary files have been preserved."
+    }
+
+    $checksumText = Get-Content -LiteralPath $checksumFile -Raw
+    $expectedHash = [regex]::Match($checksumText, "(?i)\b[0-9a-f]{64}\b").Value.ToLowerInvariant()
+    if ([string]::IsNullOrWhiteSpace($expectedHash)) {
+        Stop-Setup "Could not read the official FFmpeg SHA-256 checksum."
+    }
+
+    $actualHash = Get-ArchiveSha256 -Path $archive
+    if ($actualHash -ne $expectedHash) {
+        Stop-Setup "FFmpeg SHA-256 verification failed. The archive has been preserved for inspection."
+    }
+
+    Write-Step "Extracting FFmpeg and FFprobe"
+    Expand-Archive -LiteralPath $archive -DestinationPath $work -Force
+
+    $extractedFfmpeg = Get-ChildItem -LiteralPath $work -Filter "ffmpeg.exe" -File -Recurse |
+        Select-Object -First 1
+    if (-not $extractedFfmpeg) {
+        Stop-Setup "FFmpeg archive did not contain ffmpeg.exe."
+    }
+
+    $sourceBin = $extractedFfmpeg.Directory.FullName
+    $sourceProbe = Join-Path $sourceBin "ffprobe.exe"
+    if (-not (Test-Path -LiteralPath $sourceProbe -PathType Leaf)) {
+        Stop-Setup "FFmpeg archive did not contain ffprobe.exe beside ffmpeg.exe."
+    }
+
+    $destinationBin = Join-Path $FfmpegRoot "bin"
+    New-Item -ItemType Directory -Path $destinationBin -Force | Out-Null
+    Copy-Item -LiteralPath $extractedFfmpeg.FullName -Destination (Join-Path $destinationBin "ffmpeg.exe")
+    Copy-Item -LiteralPath $sourceProbe -Destination (Join-Path $destinationBin "ffprobe.exe")
+
+    & (Join-Path $destinationBin "ffmpeg.exe") -version *> $null
+    if ($LASTEXITCODE -ne 0) {
+        Stop-Setup "Installed FFmpeg failed validation."
+    }
+
+    & (Join-Path $destinationBin "ffprobe.exe") -version *> $null
+    if ($LASTEXITCODE -ne 0) {
+        Stop-Setup "Installed FFprobe failed validation."
+    }
+
+    Remove-Item -LiteralPath $work -Recurse -Force
+    Write-Host "Portable FFmpeg and FFprobe installed successfully." -ForegroundColor Green
 }
 
 function Test-ModelFiles {
@@ -202,72 +398,44 @@ try {
         }
     }
 
-    Write-Step "Checking Python 3.11"
 
-    $python = Get-Python311
+    Write-Step "Preparing portable runtimes (no Winget required)"
 
-    if (-not $python) {
-        Install-WingetPackage `
-            -PackageId "Python.Python.3.11" `
-            -DisplayName "Python 3.11"
+    New-Item -ItemType Directory -Force -Path $RuntimeRoot | Out-Null
 
-        $python = Get-Python311
+    Install-PortablePython
+    Install-PortableNode
+    Install-PortableFfmpeg
+
+    $python = Join-Path $PythonRoot "python.exe"
+    $node = Join-Path $NodeRoot "node.exe"
+    $npm = Join-Path $NodeRoot "npm.cmd"
+    $ffmpeg = Join-Path $FfmpegRoot "bin\ffmpeg.exe"
+    $ffprobe = Join-Path $FfmpegRoot "bin\ffprobe.exe"
+
+    foreach ($runtimePath in @($python, $node, $npm, $ffmpeg, $ffprobe)) {
+        if (-not (Test-Path -LiteralPath $runtimePath -PathType Leaf)) {
+            Stop-Setup "Required portable runtime file is missing: $runtimePath"
+        }
     }
 
-    if (-not $python) {
-        Stop-Setup "Python 3.11 was not detected."
-    }
+    $env:Path = "$PythonRoot;$NodeRoot;$(Join-Path $FfmpegRoot 'bin');$env:Path"
 
-    Write-Host "Python detected: $python"
+    Write-Host "Python: $(& $python --version)"
+    Write-Host "Node: $(& $node --version)"
+    Write-Host "npm: $(& $npm --version)"
 
-    Write-Step "Checking FFmpeg and FFprobe"
-
-    if (-not (Test-Command "ffmpeg") -or
-        -not (Test-Command "ffprobe")) {
-
-        Install-WingetPackage `
-            -PackageId "Gyan.FFmpeg.Shared" `
-            -DisplayName "FFmpeg and FFprobe"
-    }
-
-    if (-not (Test-Command "ffmpeg") -or
-        -not (Test-Command "ffprobe")) {
-        Stop-Setup "FFmpeg or FFprobe is unavailable after installation."
-    }
-
-    $ffmpegVersion = & ffmpeg -version 2>&1
-
+    $ffmpegVersion = & $ffmpeg -version 2>&1
     if ($LASTEXITCODE -ne 0) {
         Stop-Setup "FFmpeg version check failed."
     }
-
     Write-Host ($ffmpegVersion | Select-Object -First 1)
 
-    $ffprobeVersion = & ffprobe -version 2>&1
-
+    $ffprobeVersion = & $ffprobe -version 2>&1
     if ($LASTEXITCODE -ne 0) {
         Stop-Setup "FFprobe version check failed."
     }
-
     Write-Host ($ffprobeVersion | Select-Object -First 1)
-
-    Write-Step "Checking Node.js and npm"
-
-    if (-not (Test-Command "node") -or
-        -not (Test-Command "npm")) {
-
-        Install-WingetPackage `
-            -PackageId "OpenJS.NodeJS.LTS" `
-            -DisplayName "Node.js LTS"
-    }
-
-    if (-not (Test-Command "node") -or
-        -not (Test-Command "npm")) {
-        Stop-Setup "Node.js or npm is unavailable."
-    }
-
-    Write-Host "Node: $(& node --version)"
-    Write-Host "npm: $(& npm --version)"
 
     Write-Step "Preparing application data folders"
 
@@ -292,13 +460,35 @@ try {
         Stop-Setup "backend\requirements.txt is missing."
     }
 
+    $VenvDirectory = Join-Path $Backend ".venv"
+    $VenvBackup = Join-Path $Backend ".venv.before_portable_runtime"
+
+    if (Test-Path -LiteralPath $VenvDirectory) {
+        $reuseVenv = $false
+
+        if (Test-Path -LiteralPath $VenvPython -PathType Leaf) {
+            try {
+                $venvBase = (& $VenvPython -c "import sys; print(sys.base_prefix)" 2>$null).Trim()
+                if ($LASTEXITCODE -eq 0 -and
+                    $venvBase.StartsWith($PythonRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $reuseVenv = $true
+                }
+            }
+            catch {}
+        }
+
+        if (-not $reuseVenv) {
+            if (Test-Path -LiteralPath $VenvBackup) {
+                Stop-Setup "Existing .venv uses a different Python and .venv.before_portable_runtime already exists. Both are preserved; rename the backup before retrying."
+            }
+
+            Write-Host "Preserving the previous backend .venv as .venv.before_portable_runtime"
+            Move-Item -LiteralPath $VenvDirectory -Destination $VenvBackup
+        }
+    }
+
     if (-not (Test-Path -LiteralPath $VenvPython -PathType Leaf)) {
-        if ($python -eq "py -3.11") {
-            & py -3.11 -m venv (Join-Path $Backend ".venv")
-        }
-        else {
-            & $python -m venv (Join-Path $Backend ".venv")
-        }
+        & $python -m venv $VenvDirectory
 
         if ($LASTEXITCODE -ne 0) {
             Stop-Setup "Could not create backend Python environment."
@@ -347,14 +537,14 @@ try {
         Stop-Setup "frontend\package-lock.json is missing. Cannot perform a reproducible npm ci installation."
     }
 
-    & npm ci --no-audit --no-fund
+    & $npm ci --no-audit --no-fund
 
     if ($LASTEXITCODE -ne 0) {
         Pop-Location
         Stop-Setup "Frontend dependency installation failed."
     }
 
-    & npm run build
+    & $npm run build
 
     if ($LASTEXITCODE -ne 0) {
         Pop-Location
