@@ -1,11 +1,10 @@
-
 @echo off
 setlocal EnableExtensions
 
 title DaniClip Studio Setup
 
-set "INSTALL_ROOT=%~dp0"
-set "INSTALL_SCRIPT=%INSTALL_ROOT%scripts\setup\install.ps1"
+for %%I in ("%~dp0.") do set "INSTALL_ROOT=%%~fI"
+set "INSTALL_SCRIPT=%INSTALL_ROOT%\scripts\setup\install.ps1"
 
 echo.
 echo  ==========================================
