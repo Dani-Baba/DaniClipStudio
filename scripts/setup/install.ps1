@@ -20,6 +20,7 @@ $RuntimeRoot = Join-Path $InstallRoot "Runtime"
 $PythonRoot = Join-Path $RuntimeRoot "Python311"
 $NodeRoot = Join-Path $RuntimeRoot "node"
 $FfmpegRoot = Join-Path $RuntimeRoot "ffmpeg"
+$DownloadCache = Join-Path $RuntimeRoot ".daniclip-downloads"
 
 $PythonArchiveUrl = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.11.18+20261215-x86_64-pc-windows-msvc-install_only.tar.gz"
 $PythonArchiveSha256 = "5a58e2f6b1dae96d8c6494b9d6452ef428498a6513a6097a157a6569f7aeb489"
@@ -105,64 +106,136 @@ function Download-WithProgress {
         [int]$TimeoutSeconds = 1800
     )
 
-    Write-Host "Downloading $DisplayName..." -ForegroundColor Cyan
-    $request = [System.Net.HttpWebRequest]::Create($Url)
-    $request.Method = 'GET'
-    $request.AllowAutoRedirect = $true
-    $request.Timeout = $TimeoutSeconds * 1000
-    $request.ReadWriteTimeout = $TimeoutSeconds * 1000
-    $request.UserAgent = 'DaniClipStudio-Setup/1.0'
+    $partialPath = "$Destination.part"
+    $destinationDirectory = Split-Path -Parent $Destination
+    if (-not (Test-Path -LiteralPath $destinationDirectory -PathType Container)) {
+        New-Item -ItemType Directory -Force -Path $destinationDirectory | Out-Null
+    }
 
-    $response = $null
-    $inputStream = $null
-    $outputStream = $null
-    $watch = [System.Diagnostics.Stopwatch]::StartNew()
-    $downloaded = [int64]0
-    $lastUpdate = [DateTime]::UtcNow
-    $buffer = New-Object byte[] (128KB)
+    if (Test-Path -LiteralPath $Destination -PathType Leaf) {
+        Write-Host "$DisplayName archive already exists; keeping it for validation." -ForegroundColor Yellow
+        return
+    }
 
-    try {
-        $response = $request.GetResponse()
-        $total = [int64]$response.ContentLength
-        $inputStream = $response.GetResponseStream()
-        $outputStream = [System.IO.File]::Open($Destination, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+    $maxAttempts = 3
+    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+        $request = $null
+        $response = $null
+        $inputStream = $null
+        $outputStream = $null
+        $watch = [System.Diagnostics.Stopwatch]::StartNew()
+        $sessionDownloaded = [int64]0
+        $lastUpdate = [DateTime]::UtcNow
+        $buffer = New-Object byte[] (1MB)
 
-        while (($read = $inputStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
-            $outputStream.Write($buffer, 0, $read)
-            $downloaded += $read
-            $now = [DateTime]::UtcNow
-
-            if (($now - $lastUpdate).TotalMilliseconds -ge 500) {
-                $elapsed = [Math]::Max(0.1, $watch.Elapsed.TotalSeconds)
-                $speed = ($downloaded / 1MB) / $elapsed
-                $doneMB = $downloaded / 1MB
-                if ($total -gt 0) {
-                    $percent = [int][Math]::Floor(($downloaded * 100.0) / $total)
-                    $totalMB = $total / 1MB
-                    $remainingMB = [Math]::Max(0, ($total - $downloaded) / 1MB)
-                    $eta = if ($speed -gt 0) { [int][Math]::Ceiling($remainingMB / $speed) } else { 0 }
-                    $line = "  {0,3}% | {1:N1}/{2:N1} MB | {3:N2} MB/s | {4:N1} MB left | ETA {5}s" -f $percent, $doneMB, $totalMB, $speed, $remainingMB, $eta
-                }
-                else {
-                    $line = "  {0:N1} MB downloaded | {1:N2} MB/s | size unknown" -f $doneMB, $speed
-                }
-                Write-Host ("`r" + $line.PadRight(105)) -NoNewline
-                $lastUpdate = $now
+        try {
+            $existingLength = [int64]0
+            if (Test-Path -LiteralPath $partialPath -PathType Leaf) {
+                $existingLength = (Get-Item -LiteralPath $partialPath).Length
             }
-        }
 
-        $outputStream.Flush()
-        Write-Host ("`r  Download complete: {0:N1} MB" -f ($downloaded / 1MB)) -ForegroundColor Green
-    }
-    catch {
-        Write-Host ""
-        throw "Download failed for $DisplayName : $($_.Exception.Message)"
-    }
-    finally {
-        if ($outputStream) { $outputStream.Dispose() }
-        if ($inputStream) { $inputStream.Dispose() }
-        if ($response) { $response.Dispose() }
-        $watch.Stop()
+            Write-Host "Downloading $DisplayName (attempt $attempt/$maxAttempts)..." -ForegroundColor Cyan
+            if ($existingLength -gt 0) {
+                Write-Host ("Resuming existing partial download: {0:N1} MB" -f ($existingLength / 1MB)) -ForegroundColor Yellow
+            }
+
+            $request = [System.Net.HttpWebRequest]::Create($Url)
+            $request.Method = 'GET'
+            $request.AllowAutoRedirect = $true
+            $request.Timeout = $TimeoutSeconds * 1000
+            $request.ReadWriteTimeout = $TimeoutSeconds * 1000
+            $request.UserAgent = 'DaniClipStudio-Setup/1.1'
+            $request.KeepAlive = $true
+            if ($existingLength -gt 0) {
+                $request.AddRange($existingLength)
+            }
+
+            $response = $request.GetResponse()
+            $statusCode = [int]$response.StatusCode
+            $append = ($existingLength -gt 0 -and $statusCode -eq 206)
+
+            # Some servers ignore Range and return the full file (HTTP 200).
+            # In that case restart safely instead of appending duplicate bytes.
+            if ($existingLength -gt 0 -and -not $append) {
+                $existingLength = 0
+            }
+
+            $responseLength = [int64]$response.ContentLength
+            $total = if ($responseLength -gt 0) { $existingLength + $responseLength } else { [int64]-1 }
+            $inputStream = $response.GetResponseStream()
+
+            if ($append) {
+                $outputStream = [System.IO.File]::Open(
+                    $partialPath,
+                    [System.IO.FileMode]::Append,
+                    [System.IO.FileAccess]::Write,
+                    [System.IO.FileShare]::None
+                )
+            }
+            else {
+                $outputStream = [System.IO.File]::Open(
+                    $partialPath,
+                    [System.IO.FileMode]::Create,
+                    [System.IO.FileAccess]::Write,
+                    [System.IO.FileShare]::None
+                )
+            }
+
+            while (($read = $inputStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                $outputStream.Write($buffer, 0, $read)
+                $sessionDownloaded += $read
+                $now = [DateTime]::UtcNow
+
+                if (($now - $lastUpdate).TotalMilliseconds -ge 500) {
+                    $elapsed = [Math]::Max(0.1, $watch.Elapsed.TotalSeconds)
+                    $speed = ($sessionDownloaded / 1MB) / $elapsed
+                    $doneMB = ($existingLength + $sessionDownloaded) / 1MB
+
+                    if ($total -gt 0) {
+                        $percent = [int][Math]::Floor((($existingLength + $sessionDownloaded) * 100.0) / $total)
+                        $totalMB = $total / 1MB
+                        $remainingMB = [Math]::Max(0, ($total - $existingLength - $sessionDownloaded) / 1MB)
+                        $eta = if ($speed -gt 0) { [int][Math]::Ceiling($remainingMB / $speed) } else { 0 }
+                        $line = "  {0,3}% | {1:N1}/{2:N1} MB | {3:N2} MB/s | {4:N1} MB left | ETA {5}s" -f $percent, $doneMB, $totalMB, $speed, $remainingMB, $eta
+                    }
+                    else {
+                        $line = "  {0:N1} MB downloaded | {1:N2} MB/s | size unknown" -f $doneMB, $speed
+                    }
+
+                    Write-Host ("`r" + $line.PadRight(105)) -NoNewline
+                    $lastUpdate = $now
+                }
+            }
+
+            $outputStream.Flush()
+            $outputStream.Dispose()
+            $outputStream = $null
+
+            $finalLength = (Get-Item -LiteralPath $partialPath).Length
+            if ($total -gt 0 -and $finalLength -ne $total) {
+                throw "Download ended early. Received $finalLength bytes; expected $total bytes."
+            }
+
+            Move-Item -LiteralPath $partialPath -Destination $Destination -Force
+            Write-Host ("`r  Download complete: {0:N1} MB" -f ($finalLength / 1MB)).PadRight(105) -ForegroundColor Green
+            return
+        }
+        catch {
+            Write-Host ""
+            if ($attempt -ge $maxAttempts) {
+                throw "Download failed for $DisplayName after $maxAttempts attempts. Partial data was kept for the next setup run. $($_.Exception.Message)"
+            }
+
+            Write-Host "Network interruption: $($_.Exception.Message)" -ForegroundColor Yellow
+            Write-Host "Keeping partial data; retrying in $($attempt * 3) seconds..." -ForegroundColor Yellow
+            Start-Sleep -Seconds ($attempt * 3)
+        }
+        finally {
+            if ($outputStream) { $outputStream.Dispose() }
+            if ($inputStream) { $inputStream.Dispose() }
+            if ($response) { $response.Dispose() }
+            $watch.Stop()
+        }
     }
 }
 
@@ -180,6 +253,18 @@ function Download-VerifiedArchive {
         [string]$DisplayName
     )
 
+    if (Test-Path -LiteralPath $Destination -PathType Leaf) {
+        $existingHash = Get-ArchiveSha256 -Path $Destination
+        if ($existingHash -eq $ExpectedSha256.ToLowerInvariant()) {
+            Write-Host "$DisplayName archive already downloaded and SHA-256 verified; skipping download." -ForegroundColor Green
+            return
+        }
+
+        $badPath = "$Destination.invalid-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+        Move-Item -LiteralPath $Destination -Destination $badPath
+        Write-Host "An invalid cached archive was preserved as: $badPath" -ForegroundColor Yellow
+    }
+
     Download-WithProgress -Url $Url -Destination $Destination -DisplayName $DisplayName -TimeoutSeconds 1800
 
     if (-not (Test-Path -LiteralPath $Destination -PathType Leaf)) {
@@ -188,7 +273,9 @@ function Download-VerifiedArchive {
 
     $actualHash = Get-ArchiveSha256 -Path $Destination
     if ($actualHash -ne $ExpectedSha256.ToLowerInvariant()) {
-        Stop-Setup "$DisplayName SHA-256 verification failed. The archive has been preserved for inspection."
+        $badPath = "$Destination.invalid-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+        Move-Item -LiteralPath $Destination -Destination $badPath
+        Stop-Setup "$DisplayName SHA-256 verification failed. The archive was preserved as $badPath."
     }
 }
 
@@ -215,7 +302,8 @@ function Install-PortablePython {
 
     $work = Join-Path $RuntimeRoot (".daniclip-python-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $work | Out-Null
-    $archive = Join-Path $work "python.tar.gz"
+    $archive = Join-Path $DownloadCache "python-3.11.18.tar.gz"
+    New-Item -ItemType Directory -Force -Path $DownloadCache | Out-Null
 
     Download-VerifiedArchive -Url $PythonArchiveUrl -Destination $archive `
         -ExpectedSha256 $PythonArchiveSha256 -DisplayName "Python 3.11.18"
@@ -253,6 +341,9 @@ function Install-PortablePython {
 
     Move-Item -LiteralPath $extracted -Destination $PythonRoot
     Remove-Item -LiteralPath $work -Recurse -Force
+    if (Test-Path -LiteralPath $archive -PathType Leaf) {
+        Remove-Item -LiteralPath $archive -Force
+    }
 
     Write-Host "Portable Python installed: $version" -ForegroundColor Green
 }
@@ -282,7 +373,8 @@ function Install-PortableNode {
 
     $work = Join-Path $RuntimeRoot (".daniclip-node-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $work | Out-Null
-    $archive = Join-Path $work "node.zip"
+    $archive = Join-Path $DownloadCache "node-v24.24.0-win-x64.zip"
+    New-Item -ItemType Directory -Force -Path $DownloadCache | Out-Null
 
     Download-VerifiedArchive -Url $NodeArchiveUrl -Destination $archive `
         -ExpectedSha256 $NodeArchiveSha256 -DisplayName "Node.js 24.24.0"
@@ -305,6 +397,9 @@ function Install-PortableNode {
 
     Move-Item -LiteralPath $extracted.FullName -Destination $NodeRoot
     Remove-Item -LiteralPath $work -Recurse -Force
+    if (Test-Path -LiteralPath $archive -PathType Leaf) {
+        Remove-Item -LiteralPath $archive -Force
+    }
 
     $nodeVersion = & (Join-Path $NodeRoot "node.exe") --version
     $npmVersion = & (Join-Path $NodeRoot "npm.cmd") --version
@@ -341,11 +436,17 @@ function Install-PortableFfmpeg {
 
     $work = Join-Path $RuntimeRoot (".daniclip-ffmpeg-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $work | Out-Null
-    $archive = Join-Path $work "ffmpeg.zip"
-    $checksumFile = Join-Path $work "ffmpeg.sha256"
+    New-Item -ItemType Directory -Force -Path $DownloadCache | Out-Null
+    $archive = Join-Path $DownloadCache "ffmpeg-release-essentials.zip"
+    $checksumFile = Join-Path $DownloadCache "ffmpeg-release-essentials.sha256"
 
     Download-WithProgress -Url $FfmpegArchiveUrl -Destination $archive `
         -DisplayName "FFmpeg 9.1 Essentials archive" -TimeoutSeconds 1800
+
+    # Gyan's release archive is rolling; fetch its current checksum for this exact download.
+    if (Test-Path -LiteralPath $checksumFile -PathType Leaf) {
+        Remove-Item -LiteralPath $checksumFile -Force
+    }
     Download-WithProgress -Url $FfmpegChecksumUrl -Destination $checksumFile `
         -DisplayName "FFmpeg SHA-256 checksum" -TimeoutSeconds 60
 
@@ -362,7 +463,9 @@ function Install-PortableFfmpeg {
 
     $actualHash = Get-ArchiveSha256 -Path $archive
     if ($actualHash -ne $expectedHash) {
-        Stop-Setup "FFmpeg SHA-256 verification failed. The archive has been preserved for inspection."
+        $badArchive = "$archive.invalid-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+        Move-Item -LiteralPath $archive -Destination $badArchive
+        Stop-Setup "FFmpeg SHA-256 verification failed. The archive was preserved as $badArchive."
     }
 
     Write-Step "Extracting FFmpeg and FFprobe"
@@ -396,6 +499,12 @@ function Install-PortableFfmpeg {
     }
 
     Remove-Item -LiteralPath $work -Recurse -Force
+    if (Test-Path -LiteralPath $archive -PathType Leaf) {
+        Remove-Item -LiteralPath $archive -Force
+    }
+    if (Test-Path -LiteralPath $checksumFile -PathType Leaf) {
+        Remove-Item -LiteralPath $checksumFile -Force
+    }
     Write-Host "Portable FFmpeg and FFprobe installed successfully." -ForegroundColor Green
 }
 
@@ -485,6 +594,7 @@ try {
     Write-OverallProgress -Percent 10 -Stage "Preparing portable runtimes"
 
     New-Item -ItemType Directory -Force -Path $RuntimeRoot | Out-Null
+    New-Item -ItemType Directory -Force -Path $DownloadCache | Out-Null
 
     Install-PortablePython
     Install-PortableNode
@@ -589,23 +699,31 @@ try {
 
     Write-Host "Backend environment: $venvVersion"
 
-    Write-Step "Installing backend dependencies"
-    Write-OverallProgress -Percent 52 -Stage "Installing backend dependencies"
+    Write-Step "Checking backend dependencies"
+    Write-OverallProgress -Percent 52 -Stage "Checking backend dependencies"
 
-    & $VenvPython -m pip install --upgrade pip
+    # --no-index makes this a local-only check: no packages are downloaded.
+    $dependencyCheckOutput = & $VenvPython -m pip install --dry-run --no-index -r $Requirements 2>&1
+    $dependencyCheckExit = $LASTEXITCODE
 
-    if ($LASTEXITCODE -ne 0) {
-        Stop-Setup "Could not upgrade pip."
+    if ($dependencyCheckExit -eq 0) {
+        Write-Host "Backend dependencies already satisfy requirements; skipping pip downloads." -ForegroundColor Green
     }
+    else {
+        Write-Host "Some backend dependencies are missing or outdated; installing only what is required." -ForegroundColor Yellow
 
-    & $VenvPython -m pip install -r $Requirements
+        & $VenvPython -m pip install --upgrade pip
+        if ($LASTEXITCODE -ne 0) {
+            Stop-Setup "Could not upgrade pip."
+        }
 
-    if ($LASTEXITCODE -ne 0) {
-        Stop-Setup "Backend dependency installation failed."
+        & $VenvPython -m pip install --retries 5 --timeout 60 -r $Requirements
+        if ($LASTEXITCODE -ne 0) {
+            Stop-Setup "Backend dependency installation failed."
+        }
     }
 
     & $VenvPython -m pip check
-
     if ($LASTEXITCODE -ne 0) {
         Stop-Setup "Backend dependency validation failed."
     }
@@ -625,11 +743,45 @@ try {
         Stop-Setup "frontend\package-lock.json is missing. Cannot perform a reproducible npm ci installation."
     }
 
-    & $npm ci --no-audit --no-fund
+    $lockHash = (Get-FileHash -LiteralPath "package-lock.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+    $frontendMarker = Join-Path "node_modules" ".daniclip-dependencies.sha256"
+    $frontendDependenciesReady = $false
 
-    if ($LASTEXITCODE -ne 0) {
-        Pop-Location
-        Stop-Setup "Frontend dependency installation failed."
+    if ((Test-Path -LiteralPath "node_modules" -PathType Container) -and
+        (Test-Path -LiteralPath $frontendMarker -PathType Leaf)) {
+        $savedLockHash = (Get-Content -LiteralPath $frontendMarker -Raw).Trim()
+        if ($savedLockHash -eq $lockHash) {
+            $frontendDependenciesReady = $true
+        }
+    }
+
+    if (-not $frontendDependenciesReady -and (Test-Path -LiteralPath "node_modules" -PathType Container)) {
+        Write-Host "Checking existing frontend packages before downloading anything..."
+        & $npm ls --depth=0 *> $null
+        if ($LASTEXITCODE -eq 0) {
+            $frontendDependenciesReady = $true
+            Set-Content -LiteralPath $frontendMarker -Value $lockHash -Encoding ASCII
+        }
+    }
+
+    if ($frontendDependenciesReady) {
+        Write-Host "Frontend dependencies already installed; skipping npm ci." -ForegroundColor Green
+    }
+    else {
+        Write-Host "Frontend dependencies need installation; running npm ci..."
+        & $npm ci --no-audit --no-fund
+
+        if ($LASTEXITCODE -ne 0) {
+            Pop-Location
+            Stop-Setup "Frontend dependency installation failed."
+        }
+
+        if (-not (Test-Path -LiteralPath "node_modules" -PathType Container)) {
+            Pop-Location
+            Stop-Setup "npm ci completed but node_modules was not created."
+        }
+
+        Set-Content -LiteralPath $frontendMarker -Value $lockHash -Encoding ASCII
     }
 
     & $npm run build
@@ -662,20 +814,34 @@ try {
     else {
         Write-Step "Downloading official Sherpa-ONNX ASR model"
 
-        $WorkDirectory = Join-Path $ModelsDirectory (
-            ".daniclip-model-download-" + [guid]::NewGuid().ToString("N")
-        )
-
-        New-Item -ItemType Directory -Path $WorkDirectory |
-            Out-Null
-
+        $WorkDirectory = Join-Path $ModelsDirectory ".daniclip-model-download"
+        New-Item -ItemType Directory -Force -Path $WorkDirectory | Out-Null
         $Archive = Join-Path $WorkDirectory "$ModelName.tar.bz2"
+
+        # Recover the partial archive created by the previous installer version.
+        if (-not (Test-Path -LiteralPath "$Archive.part" -PathType Leaf) -and
+            -not (Test-Path -LiteralPath $Archive -PathType Leaf)) {
+            $oldDownloadFolders = Get-ChildItem -LiteralPath $ModelsDirectory -Directory -Filter ".daniclip-model-download-*" -ErrorAction SilentlyContinue
+            foreach ($oldFolder in $oldDownloadFolders) {
+                $oldArchive = Join-Path $oldFolder.FullName "$ModelName.tar.bz2"
+                if (Test-Path -LiteralPath $oldArchive -PathType Leaf) {
+                    Move-Item -LiteralPath $oldArchive -Destination "$Archive.part"
+                    Write-Host ("Recovered previous partial model download: {0:N1} MB" -f ((Get-Item -LiteralPath "$Archive.part").Length / 1MB)) -ForegroundColor Green
+                    break
+                }
+            }
+        }
 
         Write-Host "Downloading approximately 460 MB..."
         Write-Host "Source: official Sherpa-ONNX GitHub release"
 
-        Download-WithProgress -Url $ModelUrl -Destination $Archive `
-            -DisplayName "Sherpa-ONNX ASR model" -TimeoutSeconds 1800
+        if (-not (Test-Path -LiteralPath $Archive -PathType Leaf)) {
+            Download-WithProgress -Url $ModelUrl -Destination $Archive `
+                -DisplayName "Sherpa-ONNX ASR model" -TimeoutSeconds 1800
+        }
+        else {
+            Write-Host "A completed model archive is already present; skipping download." -ForegroundColor Green
+        }
 
         if (-not (Test-Path -LiteralPath $Archive -PathType Leaf)) {
             Stop-Setup "Model archive download failed."
@@ -713,7 +879,7 @@ try {
 
         Write-Host "ASR model installed successfully." -ForegroundColor Green
 
-        # Only the uniquely generated temporary download directory is cleaned.
+        # This installer-owned staging folder is removed only after the model passes validation.
         Remove-Item -LiteralPath $WorkDirectory -Recurse -Force
     }
 
