@@ -85,6 +85,87 @@ function Refresh-Path {
 }
 
 
+function Write-OverallProgress {
+    param(
+        [int]$Percent,
+        [string]$Stage
+    )
+
+    $Percent = [Math]::Max(0, [Math]::Min(100, $Percent))
+    $filled = [int][Math]::Floor($Percent / 5)
+    $bar = ('#' * $filled).PadRight(20, '-')
+    Write-Host ("`rOVERALL [{0}] {1,3}%  {2}" -f $bar, $Percent, $Stage) -ForegroundColor Magenta
+}
+
+function Download-WithProgress {
+    param(
+        [string]$Url,
+        [string]$Destination,
+        [string]$DisplayName,
+        [int]$TimeoutSeconds = 1800
+    )
+
+    Write-Host "Downloading $DisplayName..." -ForegroundColor Cyan
+    $request = [System.Net.HttpWebRequest]::Create($Url)
+    $request.Method = 'GET'
+    $request.AllowAutoRedirect = $true
+    $request.Timeout = $TimeoutSeconds * 1000
+    $request.ReadWriteTimeout = $TimeoutSeconds * 1000
+    $request.UserAgent = 'DaniClipStudio-Setup/1.0'
+
+    $response = $null
+    $inputStream = $null
+    $outputStream = $null
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    $downloaded = [int64]0
+    $lastUpdate = [DateTime]::UtcNow
+    $buffer = New-Object byte[] (128KB)
+
+    try {
+        $response = $request.GetResponse()
+        $total = [int64]$response.ContentLength
+        $inputStream = $response.GetResponseStream()
+        $outputStream = [System.IO.File]::Open($Destination, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+
+        while (($read = $inputStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+            $outputStream.Write($buffer, 0, $read)
+            $downloaded += $read
+            $now = [DateTime]::UtcNow
+
+            if (($now - $lastUpdate).TotalMilliseconds -ge 500) {
+                $elapsed = [Math]::Max(0.1, $watch.Elapsed.TotalSeconds)
+                $speed = ($downloaded / 1MB) / $elapsed
+                $doneMB = $downloaded / 1MB
+                if ($total -gt 0) {
+                    $percent = [int][Math]::Floor(($downloaded * 100.0) / $total)
+                    $totalMB = $total / 1MB
+                    $remainingMB = [Math]::Max(0, ($total - $downloaded) / 1MB)
+                    $eta = if ($speed -gt 0) { [int][Math]::Ceiling($remainingMB / $speed) } else { 0 }
+                    $line = "  {0,3}% | {1:N1}/{2:N1} MB | {3:N2} MB/s | {4:N1} MB left | ETA {5}s" -f $percent, $doneMB, $totalMB, $speed, $remainingMB, $eta
+                }
+                else {
+                    $line = "  {0:N1} MB downloaded | {1:N2} MB/s | size unknown" -f $doneMB, $speed
+                }
+                Write-Host ("`r" + $line.PadRight(105)) -NoNewline
+                $lastUpdate = $now
+            }
+        }
+
+        $outputStream.Flush()
+        Write-Host ("`r  Download complete: {0:N1} MB" -f ($downloaded / 1MB)) -ForegroundColor Green
+    }
+    catch {
+        Write-Host ""
+        throw "Download failed for $DisplayName : $($_.Exception.Message)"
+    }
+    finally {
+        if ($outputStream) { $outputStream.Dispose() }
+        if ($inputStream) { $inputStream.Dispose() }
+        if ($response) { $response.Dispose() }
+        $watch.Stop()
+    }
+}
+
 function Get-ArchiveSha256 {
     param([string]$Path)
 
@@ -99,8 +180,7 @@ function Download-VerifiedArchive {
         [string]$DisplayName
     )
 
-    Write-Host "Downloading $DisplayName..."
-    Invoke-WebRequest -Uri $Url -OutFile $Destination -UseBasicParsing -TimeoutSec 1800
+    Download-WithProgress -Url $Url -Destination $Destination -DisplayName $DisplayName -TimeoutSeconds 1800
 
     if (-not (Test-Path -LiteralPath $Destination -PathType Leaf)) {
         Stop-Setup "$DisplayName download did not produce an archive."
@@ -264,9 +344,10 @@ function Install-PortableFfmpeg {
     $archive = Join-Path $work "ffmpeg.zip"
     $checksumFile = Join-Path $work "ffmpeg.sha256"
 
-    Write-Host "Downloading FFmpeg 9.1 Essentials archive..."
-    Invoke-WebRequest -Uri $FfmpegArchiveUrl -OutFile $archive -UseBasicParsing -TimeoutSec 1800
-    Invoke-WebRequest -Uri $FfmpegChecksumUrl -OutFile $checksumFile -UseBasicParsing -TimeoutSec 60
+    Download-WithProgress -Url $FfmpegArchiveUrl -Destination $archive `
+        -DisplayName "FFmpeg 9.1 Essentials archive" -TimeoutSeconds 1800
+    Download-WithProgress -Url $FfmpegChecksumUrl -Destination $checksumFile `
+        -DisplayName "FFmpeg SHA-256 checksum" -TimeoutSeconds 60
 
     if (-not (Test-Path -LiteralPath $archive -PathType Leaf) -or
         -not (Test-Path -LiteralPath $checksumFile -PathType Leaf)) {
@@ -353,6 +434,7 @@ try {
     Write-Host "==========================================" -ForegroundColor Magenta
     Write-Host "       DANICLIP STUDIO INSTALLER" -ForegroundColor Magenta
     Write-Host "==========================================" -ForegroundColor Magenta
+    Write-OverallProgress -Percent 0 -Stage "Starting setup"
 
     Write-Step "Checking Windows compatibility"
 
@@ -400,12 +482,14 @@ try {
 
 
     Write-Step "Preparing portable runtimes (no Winget required)"
+    Write-OverallProgress -Percent 10 -Stage "Preparing portable runtimes"
 
     New-Item -ItemType Directory -Force -Path $RuntimeRoot | Out-Null
 
     Install-PortablePython
     Install-PortableNode
     Install-PortableFfmpeg
+    Write-OverallProgress -Percent 35 -Stage "Portable runtimes ready"
 
     $python = Join-Path $PythonRoot "python.exe"
     $node = Join-Path $NodeRoot "node.exe"
@@ -438,6 +522,7 @@ try {
     Write-Host ($ffprobeVersion | Select-Object -First 1)
 
     Write-Step "Preparing application data folders"
+    Write-OverallProgress -Percent 40 -Stage "Preparing application folders"
 
     foreach ($folder in @(
         $Data,
@@ -452,6 +537,7 @@ try {
     }
 
     Write-Step "Preparing backend Python environment"
+    Write-OverallProgress -Percent 45 -Stage "Preparing backend environment"
 
     $VenvPython = Join-Path $Backend ".venv\Scripts\python.exe"
     $Requirements = Join-Path $Backend "requirements.txt"
@@ -504,6 +590,7 @@ try {
     Write-Host "Backend environment: $venvVersion"
 
     Write-Step "Installing backend dependencies"
+    Write-OverallProgress -Percent 52 -Stage "Installing backend dependencies"
 
     & $VenvPython -m pip install --upgrade pip
 
@@ -524,6 +611,7 @@ try {
     }
 
     Write-Step "Preparing frontend production build"
+    Write-OverallProgress -Percent 72 -Stage "Installing frontend dependencies and building"
 
     Push-Location $Frontend
 
@@ -558,6 +646,7 @@ try {
     }
 
     Write-Step "Checking existing ASR model"
+    Write-OverallProgress -Percent 85 -Stage "Preparing ASR model"
 
     if (Test-Path -LiteralPath $Model) {
         if (-not (Test-Path -LiteralPath $Model -PathType Container)) {
@@ -585,10 +674,8 @@ try {
         Write-Host "Downloading approximately 460 MB..."
         Write-Host "Source: official Sherpa-ONNX GitHub release"
 
-        Invoke-WebRequest -Uri $ModelUrl `
-            -OutFile $Archive `
-            -UseBasicParsing `
-            -TimeoutSec 1800
+        Download-WithProgress -Url $ModelUrl -Destination $Archive `
+            -DisplayName "Sherpa-ONNX ASR model" -TimeoutSeconds 1800
 
         if (-not (Test-Path -LiteralPath $Archive -PathType Leaf)) {
             Stop-Setup "Model archive download failed."
@@ -631,6 +718,7 @@ try {
     }
 
     Write-Step "Final installation checks"
+    Write-OverallProgress -Percent 97 -Stage "Running final checks"
 
     if (-not (Test-Path -LiteralPath $VenvPython -PathType Leaf)) {
         Stop-Setup "Backend Python executable is missing."
@@ -681,6 +769,7 @@ try {
     }
 
     Write-Host "Desktop shortcut created successfully." -ForegroundColor Green
+    Write-OverallProgress -Percent 100 -Stage "Installation preparation complete"
 
     Write-Host ""
     Write-Host "==========================================" -ForegroundColor Green
