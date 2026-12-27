@@ -1,12 +1,13 @@
-
-import asyncio
+﻿import asyncio
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse, JSONResponse
 from sqlmodel import SQLModel
 from sqlalchemy import inspect
 
-from app.database import engine
+from app.database import DATABASE_FILE, engine
 
 # Existing database models
 from app.models.project import Project
@@ -30,11 +31,12 @@ from app.routers.source_intake import router as source_intake_router
 from app.routers.captions import router as captions_router
 from app.routers.local_upload import router as local_upload_router
 
-# Phase 1: Render templates API
+# Render templates API
 from app.routers.render_templates import router as render_templates_router
 
 # Backup services
 from app.services.backup_service import (
+    create_automatic_backup,
     ensure_recent_automatic_backup,
     automatic_backup_scheduler,
 )
@@ -54,21 +56,19 @@ from app.services.generation_migration_service import (
 )
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
+
+
 def run_database_migrations():
     """
     Safely migrate existing database columns.
-
-    Includes:
-    - ProcessingJob download_quality
-    - Project thumbnail_path
-    - Generation settings columns
-    - GeneratedClip metadata and rendering settings
     """
 
     inspector = inspect(engine)
     existing_tables = set(inspector.get_table_names())
 
-    # ProcessingJob download quality migration.
+    # ProcessingJob download quality migration
     if "processingjob" not in existing_tables:
         print(
             "[DATABASE] ProcessingJob table not found. "
@@ -90,16 +90,10 @@ def run_database_migrations():
                     """
                 )
 
-            print(
-                "[DATABASE] Added processingjob.download_quality "
-                "with 1080p default."
-            )
+            print("[DATABASE] Added download_quality column.")
         else:
-            print(
-                "[DATABASE] download_quality column already exists."
-            )
+            print("[DATABASE] download_quality column already exists.")
 
-        # Normalize old or unsupported values.
         with engine.begin() as connection:
             result = connection.exec_driver_sql(
                 """
@@ -121,9 +115,12 @@ def run_database_migrations():
             f"normalized: {normalized_count}"
         )
 
-    # Project thumbnail path migration.
+    # Project thumbnail path migration
     if "project" not in existing_tables:
-        print("[DATABASE] Project table not found. Thumbnail migration skipped.")
+        print(
+            "[DATABASE] Project table not found. "
+            "Thumbnail migration skipped."
+        )
     else:
         project_columns = {
             column["name"]
@@ -139,11 +136,11 @@ def run_database_migrations():
                     """
                 )
 
-            print("[DATABASE] Added project.thumbnail_path successfully.")
+            print("[DATABASE] Added project.thumbnail_path.")
         else:
-            print("[DATABASE] Project thumbnail_path column already exists.")
+            print("[DATABASE] thumbnail_path already exists.")
 
-    # Add generation-related columns without deleting existing data.
+    # Generation-related migrations
     migrate_generation_database()
 
     print("[DATABASE] All database migrations completed.")
@@ -152,16 +149,57 @@ def run_database_migrations():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
-    # Create missing database tables.
+    # Detect whether the database existed before startup.
+    database_already_exists = DATABASE_FILE.is_file()
+
+    # --------------------------------------------------
+    # STEP 1: Protect an existing database before changes
+    # --------------------------------------------------
+
+    if database_already_exists:
+        print(
+            "[BACKUP] Existing database detected. "
+            "Creating a verified pre-migration backup."
+        )
+
+        # If backup fails, its exception stops startup.
+        create_automatic_backup()
+
+        print(
+            "[BACKUP] Pre-migration database backup verified."
+        )
+
+    else:
+        print(
+            "[DATABASE] Fresh installation detected. "
+            "Database initialization will begin."
+        )
+
+    # --------------------------------------------------
+    # STEP 2: Create missing database tables
+    # --------------------------------------------------
+
     SQLModel.metadata.create_all(engine)
 
-    # Migrate existing database columns.
+    print("[DATABASE] Database tables initialized.")
+
+    # --------------------------------------------------
+    # STEP 3: Run database migrations
+    # --------------------------------------------------
+
     run_database_migrations()
 
-    # Check recent automatic backup.
-    ensure_recent_automatic_backup()
+    # --------------------------------------------------
+    # STEP 4: Create initial backup for a fresh database
+    # --------------------------------------------------
 
-    # Recover jobs interrupted by unexpected shutdown.
+    if not database_already_exists:
+        ensure_recent_automatic_backup()
+
+    # --------------------------------------------------
+    # STEP 5: Recover interrupted processing jobs
+    # --------------------------------------------------
+
     recovered_count = recover_interrupted_jobs()
 
     print(
@@ -169,12 +207,18 @@ async def lifespan(app: FastAPI):
         f"Jobs recovered: {recovered_count}"
     )
 
-    # Start persistent processing queue.
+    # --------------------------------------------------
+    # STEP 6: Start background processing queue
+    # --------------------------------------------------
+
     await start_processing_queue()
 
     print("[QUEUE] Background processing queue is active.")
 
-    # Start automatic backup scheduler.
+    # --------------------------------------------------
+    # STEP 7: Start automatic backup scheduler
+    # --------------------------------------------------
+
     backup_task = asyncio.create_task(
         automatic_backup_scheduler()
     )
@@ -185,7 +229,7 @@ async def lifespan(app: FastAPI):
         yield
 
     finally:
-        # Finish active processing and stop queue safely.
+        # Stop processing queue.
         await stop_processing_queue()
 
         # Stop backup scheduler.
@@ -206,22 +250,20 @@ app = FastAPI(
 )
 
 
-# Register existing API routers.
-app.include_router(projects_router)
-app.include_router(project_settings_router)
-app.include_router(processing_jobs_router)
-app.include_router(generated_clips_router)
-app.include_router(app_settings_router)
-app.include_router(source_intake_router)
-app.include_router(captions_router)
-app.include_router(local_upload_router)
-
-# Phase 1: Register render templates API.
-app.include_router(render_templates_router)
+# Register all API routers under /api
+app.include_router(projects_router, prefix="/api")
+app.include_router(project_settings_router, prefix="/api")
+app.include_router(processing_jobs_router, prefix="/api")
+app.include_router(generated_clips_router, prefix="/api")
+app.include_router(app_settings_router, prefix="/api")
+app.include_router(source_intake_router, prefix="/api")
+app.include_router(captions_router, prefix="/api")
+app.include_router(local_upload_router, prefix="/api")
+app.include_router(render_templates_router, prefix="/api")
 
 
-@app.get("/")
-def home():
+@app.get("/api/")
+def api_home():
     return {
         "application": "DaniClip Studio",
         "status": "running",
@@ -230,6 +272,7 @@ def home():
 
 
 @app.get("/health")
+@app.get("/api/health")
 def health_check():
     return {
         "status": "healthy"
@@ -237,6 +280,7 @@ def health_check():
 
 
 @app.get("/database-check")
+@app.get("/api/database-check")
 def database_check():
     with engine.connect() as connection:
         connection.exec_driver_sql("SELECT 1")
@@ -246,3 +290,43 @@ def database_check():
         "type": "SQLite",
         "status": "healthy"
     }
+
+
+# Serve the React production frontend.
+# This route also handles React client-side navigation.
+@app.get("/{full_path:path}", include_in_schema=False)
+def serve_frontend(full_path: str):
+
+    if full_path == "api" or full_path.startswith("api/"):
+        return JSONResponse(
+            status_code=404,
+            content={"detail": "API endpoint not found."}
+        )
+
+    index_file = FRONTEND_DIST / "index.html"
+
+    if not index_file.is_file():
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": (
+                    "DaniClip frontend build is missing. "
+                    "Please complete the frontend production build."
+                )
+            }
+        )
+
+    requested_path = (FRONTEND_DIST / full_path).resolve()
+
+    try:
+        requested_path.relative_to(FRONTEND_DIST.resolve())
+    except ValueError:
+        return JSONResponse(
+            status_code=404,
+            content={"detail": "File not found."}
+        )
+
+    if requested_path.is_file():
+        return FileResponse(requested_path)
+
+    return FileResponse(index_file)

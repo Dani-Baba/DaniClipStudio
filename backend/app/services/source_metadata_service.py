@@ -1,8 +1,9 @@
-
 from urllib.parse import urlparse
 
 import yt_dlp
 from yt_dlp.utils import DownloadError
+
+from app.services.runtime_manager import resolve_executable
 
 
 SUPPORTED_PLATFORMS = {
@@ -80,6 +81,8 @@ def extract_video_metadata(url: str) -> dict:
 
     source_type = identify_source(url)
 
+    node_path = resolve_executable("node")
+
     options = {
         "quiet": True,
         "no_warnings": True,
@@ -87,13 +90,17 @@ def extract_video_metadata(url: str) -> dict:
         "noplaylist": True,
         "socket_timeout": 20,
         "retries": 1,
-        "js_runtimes": {
-            "node": {}
-        },
         "remote_components": [
             "ejs:github"
         ],
     }
+
+    if node_path:
+        options["js_runtimes"] = {
+            "node": {
+                "path": node_path
+            }
+        }
 
     try:
         with yt_dlp.YoutubeDL(options) as downloader:
@@ -133,7 +140,7 @@ def extract_video_metadata(url: str) -> dict:
     except SourceMetadataError:
         raise
 
-    except (DownloadError, Exception) as exc:
+    except Exception as exc:
         raise SourceMetadataError(
             "Unable to retrieve video metadata. "
             "The video may be private, unavailable, restricted, "

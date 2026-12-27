@@ -18,6 +18,7 @@ from app.models.processing_job import ProcessingJob
 
 from app.services.source_metadata_service import identify_source
 from app.services.project_thumbnail_service import generate_project_thumbnail
+from app.services.runtime_manager import resolve_executable
 
 from app.services.storage_service import (
     ensure_project_storage,
@@ -274,8 +275,15 @@ def _validate_final_video_resolution(
 ) -> int:
     """Inspect the actual downloaded video using ffprobe."""
 
+    ffprobe_path = resolve_executable("ffprobe")
+
+    if not ffprobe_path:
+        raise RuntimeError(
+            "FFprobe was not found in DaniClip Runtime or system PATH."
+        )
+
     command = [
-        "ffprobe",
+        ffprobe_path,
         "-v",
         "error",
         "-select_streams",
@@ -682,6 +690,20 @@ def process_download_job(job_id: int) -> dict[str, Any]:
             if filepath:
                 completed_file["path"] = str(filepath)
 
+        ffmpeg_path = resolve_executable("ffmpeg")
+        node_path = resolve_executable("node")
+
+        if not ffmpeg_path:
+            raise RuntimeError(
+                "FFmpeg was not found in DaniClip Runtime or system PATH."
+            )
+
+        js_runtime_config = (
+            {"node": {"path": node_path}}
+            if node_path
+            else {"node": {}}
+        )
+
         options = {
             "quiet": True,
             "no_warnings": True,
@@ -699,9 +721,8 @@ def process_download_job(job_id: int) -> dict[str, Any]:
             "windowsfilenames": True,
             "progress_hooks": [progress_hook],
             "postprocessor_hooks": [after_move_hook],
-            "js_runtimes": {
-                "node": {},
-            },
+            "js_runtimes": js_runtime_config,
+            "ffmpeg_location": ffmpeg_path,
             "remote_components": [
                 "ejs:github",
             ],

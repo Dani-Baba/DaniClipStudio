@@ -1,37 +1,29 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
-  Settings2, Monitor, Cpu, Languages, Video, Captions,
-  HardDrive, Info, RotateCcw, Sparkles, Check,
-  Smartphone, Zap, ShieldCheck
+  Settings2,
+  AppWindow,
+  Cpu,
+  Languages,
+  HardDrive,
+  Info,
+  RefreshCw,
+  ShieldCheck,
+  Database,
+  Folder,
+  Clock3,
+  Archive,
+  CheckCircle2,
+  AlertCircle,
+  LoaderCircle,
 } from 'lucide-react'
+import { getBackendStatus } from '../services/api'
 import './Settings.css'
 
-const defaultSettings = {
-  theme: 'Dark',
-  startupPage: 'Dashboard',
-  processingMode: 'Offline',
-  performance: 'Balanced',
-  transcriptionLanguage: 'English',
-  model: 'Parakeet TDT 0.6B v2 INT8',
-  clipDuration: 'Auto',
-  clipCount: 'Auto',
-  aspectRatio: '9:16',
-  defaultLayout: 'Blur Background',
-  hookEnabled: true,
-  captionsEnabled: true,
-  captionLanguage: 'English',
-  captionPosition: 'Bottom Center',
-  autoBackup: true,
-}
-
 const sections = [
-  { id: 'general', label: 'General', icon: Settings2 },
-  { id: 'appearance', label: 'Appearance', icon: Monitor },
-  { id: 'processing', label: 'AI & Processing', icon: Cpu },
+  { id: 'application', label: 'Application', icon: AppWindow },
+  { id: 'processing', label: 'Processing', icon: Cpu },
   { id: 'transcription', label: 'Transcription', icon: Languages },
-  { id: 'generation', label: 'Clip Generation', icon: Video },
-  { id: 'captions', label: 'Captions', icon: Captions },
   { id: 'storage', label: 'Storage & Backup', icon: HardDrive },
   { id: 'about', label: 'About', icon: Info },
 ]
@@ -48,63 +40,102 @@ function SettingRow({ title, description, children }) {
   )
 }
 
-function SelectControl({ value, onChange, options }) {
+function InfoValue({ children, className = '' }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)}>
-      {options.map((option) => (
-        <option key={option} value={option}>{option}</option>
-      ))}
-    </select>
-  )
-}
-
-function Toggle({ checked, onChange }) {
-  return (
-    <button
-      type="button"
-      className={`settings-toggle ${checked ? 'active' : ''}`}
-      onClick={() => onChange(!checked)}
-      aria-pressed={checked}
-    >
-      <span />
-    </button>
+    <div className={`settings-static-value ${className}`}>
+      {children}
+    </div>
   )
 }
 
 function Settings() {
-  const [activeSection, setActiveSection] = useState('general')
-  const [settings, setSettings] = useState(defaultSettings)
+  const [activeSection, setActiveSection] = useState('application')
+  const [backendStatus, setBackendStatus] = useState('checking')
+  const [backendMessage, setBackendMessage] = useState('')
+  const [checking, setChecking] = useState(false)
 
-  function updateSetting(key, value) {
-    setSettings((previous) => ({ ...previous, [key]: value }))
+  async function checkBackend() {
+    setChecking(true)
+    setBackendStatus('checking')
+    setBackendMessage('Checking local backend connection...')
+
+    try {
+      const response = await getBackendStatus()
+
+      if (
+        response?.application === 'DaniClip Studio' &&
+        response?.status === 'running'
+      ) {
+        setBackendStatus('connected')
+        setBackendMessage('DaniClip Studio backend is responding.')
+      } else {
+        setBackendStatus('disconnected')
+        setBackendMessage('Backend returned an unexpected response.')
+      }
+    } catch {
+      setBackendStatus('disconnected')
+      setBackendMessage('Unable to connect to the local backend.')
+    } finally {
+      setChecking(false)
+    }
   }
 
-  function resetSettings() {
-    setSettings({ ...defaultSettings })
-  }
+  useEffect(() => {
+    let mounted = true
 
-  const activeLabel = sections.find((item) => item.id === activeSection)?.label
+    async function loadStatus() {
+      try {
+        const response = await getBackendStatus()
+
+        if (!mounted) return
+
+        if (
+          response?.application === 'DaniClip Studio' &&
+          response?.status === 'running'
+        ) {
+          setBackendStatus('connected')
+          setBackendMessage('DaniClip Studio backend is responding.')
+        } else {
+          setBackendStatus('disconnected')
+          setBackendMessage('Backend returned an unexpected response.')
+        }
+      } catch {
+        if (!mounted) return
+
+        setBackendStatus('disconnected')
+        setBackendMessage('Unable to connect to the local backend.')
+      }
+    }
+
+    loadStatus()
+
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const activeLabel = sections.find(
+    (item) => item.id === activeSection
+  )?.label
 
   return (
     <div className="settings-page">
       <div className="settings-heading">
         <div>
           <div className="settings-eyebrow">
-            <Settings2 size={15} /> WORKSPACE PREFERENCES
+            <Settings2 size={15} />
+            WORKSPACE INFORMATION
           </div>
           <h1>Settings</h1>
-          <p>Customize your DaniClip Studio experience.</p>
+          <p>Application configuration and system information.</p>
         </div>
-
-        <button className="settings-reset-btn" onClick={resetSettings}>
-          <RotateCcw size={16} />
-          Reset defaults
-        </button>
       </div>
 
       <div className="settings-layout">
         <aside className="settings-sidebar">
-          <div className="settings-sidebar-title">PREFERENCES</div>
+          <div className="settings-sidebar-title">
+            APPLICATION
+          </div>
 
           {sections.map((section) => {
             const Icon = section.icon
@@ -112,12 +143,18 @@ function Settings() {
             return (
               <button
                 key={section.id}
-                className={`settings-nav-item ${activeSection === section.id ? 'selected' : ''}`}
+                type="button"
+                className={`settings-nav-item ${
+                  activeSection === section.id ? 'selected' : ''
+                }`}
                 onClick={() => setActiveSection(section.id)}
               >
                 <Icon size={18} />
                 <span>{section.label}</span>
-                {activeSection === section.id && <span className="settings-nav-indicator" />}
+
+                {activeSection === section.id && (
+                  <span className="settings-nav-indicator" />
+                )}
               </button>
             )
           })}
@@ -126,80 +163,109 @@ function Settings() {
         <main className="settings-content">
           <div className="settings-section-heading">
             <div>
-              <span className="settings-section-kicker">CONFIGURATION</span>
+              <span className="settings-section-kicker">
+                SYSTEM INFORMATION
+              </span>
               <h2>{activeLabel}</h2>
             </div>
+
             <span className="settings-local-label">
-              <ShieldCheck size={14} /> Local preferences
+              <ShieldCheck size={14} />
+              Local-first
             </span>
           </div>
 
-          {activeSection === 'general' && (
-            <div className="settings-card">
-              <div className="settings-card-heading">
-                <Settings2 size={19} />
-                <div>
-                  <h3>General Preferences</h3>
-                  <p>Configure your basic application experience.</p>
+          {activeSection === 'application' && (
+            <>
+              <div className="settings-card">
+                <div className="settings-card-heading">
+                  <AppWindow size={19} />
+                  <div>
+                    <h3>Application Overview</h3>
+                    <p>
+                      Basic information about your DaniClip Studio
+                      workspace.
+                    </p>
+                  </div>
                 </div>
+
+                <SettingRow
+                  title="Application name"
+                  description="Current application"
+                >
+                  <InfoValue>DaniClip Studio</InfoValue>
+                </SettingRow>
+
+                <SettingRow
+                  title="Application architecture"
+                  description="Where application processing takes place"
+                >
+                  <InfoValue>Local-first</InfoValue>
+                </SettingRow>
+
+                <SettingRow
+                  title="User account"
+                  description="Local single-user workspace"
+                >
+                  <InfoValue>No account required</InfoValue>
+                </SettingRow>
               </div>
 
-              <SettingRow title="Application name" description="Your video editing workspace">
-                <div className="settings-static-value">DaniClip Studio</div>
-              </SettingRow>
-
-              <SettingRow title="Startup page" description="Choose the page shown when the app opens">
-                <SelectControl
-                  value={settings.startupPage}
-                  onChange={(v) => updateSetting('startupPage', v)}
-                  options={['Dashboard', 'New Project', 'AI Viral Clips', 'My Projects']}
-                />
-              </SettingRow>
-
-              <SettingRow title="Default theme" description="Choose your preferred interface appearance">
-                <SelectControl
-                  value={settings.theme}
-                  onChange={(v) => updateSetting('theme', v)}
-                  options={['Dark', 'Light', 'System']}
-                />
-              </SettingRow>
-            </div>
-          )}
-
-          {activeSection === 'appearance' && (
-            <div className="settings-card">
-              <div className="settings-card-heading">
-                <Monitor size={19} />
-                <div>
-                  <h3>Appearance</h3>
-                  <p>Choose how your workspace should look.</p>
+              <div className="settings-card">
+                <div className="settings-card-heading">
+                  <ShieldCheck size={19} />
+                  <div>
+                    <h3>Backend Connection</h3>
+                    <p>
+                      Live connection check with the local DaniClip
+                      Studio backend.
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="settings-theme-options">
-                {['Dark', 'Light', 'System'].map((theme) => (
+                <div className="settings-status-row">
+                  <div className="settings-status-indicator">
+                    {backendStatus === 'connected' && (
+                      <CheckCircle2 size={21} />
+                    )}
+
+                    {backendStatus === 'disconnected' && (
+                      <AlertCircle size={21} />
+                    )}
+
+                    {backendStatus === 'checking' && (
+                      <LoaderCircle
+                        size={21}
+                        className="settings-spinner"
+                      />
+                    )}
+                  </div>
+
+                  <div className="settings-status-copy">
+                    <strong>
+                      {backendStatus === 'connected' && 'Backend Connected'}
+                      {backendStatus === 'disconnected' && 'Backend Disconnected'}
+                      {backendStatus === 'checking' && 'Checking Connection'}
+                    </strong>
+                    <span>{backendMessage}</span>
+                  </div>
+
                   <button
-                    key={theme}
-                    className={`settings-theme-option ${settings.theme === theme ? 'selected' : ''}`}
-                    onClick={() => updateSetting('theme', theme)}
+                    type="button"
+                    className="settings-refresh-btn"
+                    onClick={checkBackend}
+                    disabled={checking}
+                    aria-label="Refresh backend connection"
                   >
-                    <div className={`settings-theme-preview ${theme.toLowerCase()}`}>
-                      <span />
-                      <span />
-                      <span />
-                    </div>
-                    <div className="settings-theme-label">
-                      {theme}
-                      {settings.theme === theme && <Check size={15} />}
-                    </div>
+                    <RefreshCw
+                      size={15}
+                      className={checking ? 'settings-spinner' : ''}
+                    />
+                    Refresh
                   </button>
-                ))}
+                </div>
               </div>
-
-              <div className="settings-info-note">
-                Theme selection is currently a preference preview. Global theme switching will be connected later.
-              </div>
-            </div>
+            </>
           )}
 
           {activeSection === 'processing' && (
@@ -207,217 +273,251 @@ function Settings() {
               <div className="settings-card-heading">
                 <Cpu size={19} />
                 <div>
-                  <h3>AI & Processing</h3>
-                  <p>Control how DaniClip Studio processes your videos.</p>
+                  <h3>Processing Architecture</h3>
+                  <p>
+                    Information about the current processing setup.
+                  </p>
                 </div>
               </div>
 
-              <SettingRow title="Processing mode" description="Choose local or cloud-based AI processing">
-                <SelectControl
-                  value={settings.processingMode}
-                  onChange={(v) => updateSetting('processingMode', v)}
-                  options={['Offline', 'Online']}
-                />
+              <SettingRow
+                title="Processing approach"
+                description="Application processing architecture"
+              >
+                <InfoValue>Local processing</InfoValue>
               </SettingRow>
 
-              <SettingRow title="Performance profile" description="Balance processing speed and system resources">
-                <SelectControl
-                  value={settings.performance}
-                  onChange={(v) => updateSetting('performance', v)}
-                  options={['Balanced', 'Performance', 'Low Resource']}
-                />
+              <SettingRow
+                title="AI execution"
+                description="Configured local speech recognition"
+              >
+                <InfoValue>On-device</InfoValue>
               </SettingRow>
 
-              <div className="settings-info-note">
-                <Zap size={16} />
-                Your PC has limited system resources. Balanced processing is a sensible starting preference.
-              </div>
+              <SettingRow
+                title="Cloud AI"
+                description="Cloud-based AI processing is not enabled"
+              >
+                <InfoValue>Not enabled</InfoValue>
+              </SettingRow>
             </div>
           )}
 
           {activeSection === 'transcription' && (
-            <div className="settings-card">
-              <div className="settings-card-heading">
-                <Languages size={19} />
-                <div>
-                  <h3>Transcription Settings</h3>
-                  <p>Configure speech recognition preferences.</p>
-                </div>
-              </div>
-
-              <SettingRow title="Transcription language" description="Language used for speech recognition">
-                <SelectControl
-                  value={settings.transcriptionLanguage}
-                  onChange={(v) => updateSetting('transcriptionLanguage', v)}
-                  options={['English']}
-                />
-              </SettingRow>
-
-              <SettingRow title="Recognition model" description="Current offline transcription model">
-                <div className="settings-static-value">Parakeet TDT 0.6B v2 INT8</div>
-              </SettingRow>
-
-              <div className="settings-info-note">
-                <Info size={16} />
-                English is supported for the initial release. Additional language packs are planned for the future.
-              </div>
-            </div>
-          )}
-
-          {activeSection === 'generation' && (
             <>
               <div className="settings-card">
                 <div className="settings-card-heading">
-                  <Video size={19} />
+                  <Languages size={19} />
                   <div>
-                    <h3>Default Clip Settings</h3>
-                    <p>Set your preferred output format and clip settings.</p>
+                    <h3>Speech Recognition</h3>
+                    <p>
+                      Current configured offline transcription engine.
+                    </p>
                   </div>
                 </div>
 
-                <SettingRow title="Default clip duration" description="Preferred length of generated clips">
-                  <SelectControl
-                    value={settings.clipDuration}
-                    onChange={(v) => updateSetting('clipDuration', v)}
-                    options={['Auto', '15–30 seconds', '30–60 seconds', '60–90 seconds']}
-                  />
+                <SettingRow
+                  title="Recognition engine"
+                  description="Speech recognition runtime"
+                >
+                  <InfoValue>sherpa-onnx</InfoValue>
                 </SettingRow>
 
-                <SettingRow title="Number of clips" description="How many clips should be generated">
-                  <SelectControl
-                    value={settings.clipCount}
-                    onChange={(v) => updateSetting('clipCount', v)}
-                    options={['Auto', '3 clips', '5 clips', '10 clips']}
-                  />
+                <SettingRow
+                  title="Model"
+                  description="Configured speech recognition model"
+                >
+                  <InfoValue className="settings-long-value">
+                    Parakeet TDT 0.6B v2 INT8
+                  </InfoValue>
                 </SettingRow>
 
-                <SettingRow title="Aspect ratio" description="Default video dimensions">
-                  <SelectControl
-                    value={settings.aspectRatio}
-                    onChange={(v) => updateSetting('aspectRatio', v)}
-                    options={['9:16', '16:9', '1:1']}
-                  />
+                <SettingRow
+                  title="Language"
+                  description="Configured transcription language"
+                >
+                  <InfoValue>English (en)</InfoValue>
+                </SettingRow>
+
+                <SettingRow
+                  title="Sample rate"
+                  description="Audio input sample rate"
+                >
+                  <InfoValue>16,000 Hz</InfoValue>
+                </SettingRow>
+
+                <SettingRow
+                  title="Processing threads"
+                  description="Configured model execution threads"
+                >
+                  <InfoValue>2</InfoValue>
                 </SettingRow>
               </div>
 
-              <div className="settings-card">
-                <div className="settings-card-heading">
-                  <Smartphone size={19} />
-                  <div>
-                    <h3>Default Clip Layout</h3>
-                    <p>The currently supported layout for generated clips.</p>
-                  </div>
-                </div>
-
-                <SettingRow title="Active layout" description="Additional layouts will appear after implementation and testing">
-                  <div className="settings-static-value">Blur Background</div>
-                </SettingRow>
-              </div>
-
-              <div className="settings-card">
-                <div className="settings-card-heading">
-                  <Sparkles size={19} />
-                  <div>
-                    <h3>Hook Preferences</h3>
-                    <p>Choose whether clips should include an opening hook.</p>
-                  </div>
-                </div>
-                <SettingRow title="Enable opening hook" description="Show a short attention-grabbing text hook">
-                  <Toggle
-                    checked={settings.hookEnabled}
-                    onChange={(v) => updateSetting('hookEnabled', v)}
-                  />
-                </SettingRow>
+              <div className="settings-info-note">
+                <Info size={16} />
+                These values describe the current configured defaults.
+                They are informational and cannot be changed from this
+                page.
               </div>
             </>
           )}
 
-          {activeSection === 'captions' && (
-            <div className="settings-card">
-              <div className="settings-card-heading">
-                <Captions size={19} />
-                <div>
-                  <h3>Caption Preferences</h3>
-                  <p>Configure the available caption options.</p>
-                </div>
-              </div>
-
-              <SettingRow title="Enable captions" description="Include generated captions in clips">
-                <Toggle
-                  checked={settings.captionsEnabled}
-                  onChange={(v) => updateSetting('captionsEnabled', v)}
-                />
-              </SettingRow>
-
-              <SettingRow title="Caption language" description="Language used for generated captions">
-                <SelectControl
-                  value={settings.captionLanguage}
-                  onChange={(v) => updateSetting('captionLanguage', v)}
-                  options={['English']}
-                />
-              </SettingRow>
-
-              <SettingRow title="Caption position" description="Where generated captions appear in the video">
-                <SelectControl
-                  value={settings.captionPosition}
-                  onChange={(v) => updateSetting('captionPosition', v)}
-                  options={['Bottom Center', 'Center', 'Top Center']}
-                />
-              </SettingRow>
-
-              <div className="settings-info-note">
-                Only the Default caption style is currently available. Additional visual styles will be added after their rendering is implemented and tested.
-              </div>
-            </div>
-          )}
-
           {activeSection === 'storage' && (
-            <div className="settings-card">
-              <div className="settings-card-heading">
-                <HardDrive size={19} />
-                <div>
-                  <h3>Storage & Backup</h3>
-                  <p>Manage local data and backup preferences.</p>
+            <>
+              <div className="settings-card">
+                <div className="settings-card-heading">
+                  <Database size={19} />
+                  <div>
+                    <h3>Local Data Storage</h3>
+                    <p>
+                      Application data and database locations.
+                    </p>
+                  </div>
                 </div>
+
+                <SettingRow
+                  title="Data directory"
+                  description="Main application data folder"
+                >
+                  <InfoValue className="settings-path">
+                    DaniClip-Data\
+                  </InfoValue>
+                </SettingRow>
+
+                <SettingRow
+                  title="Database"
+                  description="Local SQLite database file"
+                >
+                  <InfoValue className="settings-path">
+                    DaniClip-Data\daniclip.db
+                  </InfoValue>
+                </SettingRow>
+
+                <SettingRow
+                  title="Model storage"
+                  description="Location for local AI model files"
+                >
+                  <InfoValue className="settings-path">
+                    DaniClip-Data\models\
+                  </InfoValue>
+                </SettingRow>
               </div>
 
-              <SettingRow title="Data directory" description="Location of your local DaniClip Studio data">
-                <div className="settings-static-value settings-path">D:\DaniClipStudio\DaniClip-Data</div>
-              </SettingRow>
+              <div className="settings-card">
+                <div className="settings-card-heading">
+                  <Archive size={19} />
+                  <div>
+                    <h3>Automatic Database Backup</h3>
+                    <p>
+                      Current automatic backup policy.
+                    </p>
+                  </div>
+                </div>
 
-              <SettingRow title="Automatic backups" description="Preference for scheduled local backups">
-                <Toggle
-                  checked={settings.autoBackup}
-                  onChange={(v) => updateSetting('autoBackup', v)}
-                />
-              </SettingRow>
+                <SettingRow
+                  title="Automatic backup"
+                  description="Managed automatically by the backend"
+                >
+                  <InfoValue>Enabled</InfoValue>
+                </SettingRow>
+
+                <SettingRow
+                  title="Backup interval"
+                  description="Scheduled backup interval"
+                >
+                  <InfoValue>
+                    <Clock3 size={13} />
+                    Every 24 hours
+                  </InfoValue>
+                </SettingRow>
+
+                <SettingRow
+                  title="Backup retention"
+                  description="Maximum automatic backups retained"
+                >
+                  <InfoValue>7 backups</InfoValue>
+                </SettingRow>
+
+                <SettingRow
+                  title="Backup directory"
+                  description="Automatic SQLite backup location"
+                >
+                  <InfoValue className="settings-path">
+                    DaniClip-Data\backups\automatic\
+                  </InfoValue>
+                </SettingRow>
+              </div>
 
               <div className="settings-info-note">
-                Your project data is designed to remain on your local computer. Backup controls will be connected to the backend later.
+                <Folder size={16} />
+                Backup creation and retention are managed automatically.
+                Manual backup and restore controls are not currently
+                available in the application.
               </div>
-            </div>
+            </>
           )}
 
           {activeSection === 'about' && (
             <div className="settings-card settings-about-card">
-              <div className="settings-about-logo">
-                <Sparkles size={34} />
-              </div>
+              <img
+                className="settings-about-logo"
+                src="/daniclip-icon.png"
+                alt="DaniClip Studio logo"
+              />
+
               <h2>DaniClip Studio</h2>
-              <p className="settings-about-subtitle">AI-powered video clipping workspace</p>
+
+              <p className="settings-about-subtitle">
+                Local-first video clipping workspace
+              </p>
+
+              <div className="settings-about-purpose">
+                <h3>About the Software</h3>
+                <p>
+                  DaniClip Studio is a local-first video clipping
+                  application designed to transform long-form videos
+                  into engaging short-form clips using AI-assisted
+                  transcription, clip generation, captions and video
+                  editing tools.
+                </p>
+              </div>
+
+              <div className="settings-about-developer">
+                <span>DEVELOPED BY</span>
+                <h3>Muhammad Danish</h3>
+                <p>AI Automation &amp; Software Engineer</p>
+              </div>
 
               <div className="settings-about-details">
-                <div><span>Version</span><strong>Development Build</strong></div>
-                <div><span>Application</span><strong>DaniClip Studio</strong></div>
-                <div><span>Processing</span><strong>Offline-first</strong></div>
-                <div><span>Creator</span><strong>Danish AI Automation & Software Engineer</strong></div>
+                <div>
+                  <span>Application</span>
+                  <strong>DaniClip Studio</strong>
+                </div>
+
+                <div>
+                  <span>Architecture</span>
+                  <strong>Local-first</strong>
+                </div>
+
+                <div>
+                  <span>Transcription</span>
+                  <strong>Parakeet TDT 0.6B INT8</strong>
+                </div>
+
+                <div>
+                  <span>Data storage</span>
+                  <strong>Local SQLite</strong>
+                </div>
               </div>
             </div>
           )}
 
           <div className="settings-footer-note">
             <Info size={15} />
-            Preferences currently apply within this page session only. Persistent saving and integration with generation settings are not yet implemented.
+            This page displays verified application information.
+            Project-specific generation settings are managed separately
+            within each project.
           </div>
         </main>
       </div>

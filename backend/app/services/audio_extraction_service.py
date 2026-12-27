@@ -1,5 +1,4 @@
 
-import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -7,6 +6,7 @@ from typing import Any
 import soundfile as sf
 
 from app.services.storage_service import get_audio_directory
+from app.services.runtime_manager import resolve_executable
 
 
 class AudioExtractionError(Exception):
@@ -39,12 +39,13 @@ def extract_project_audio(
 
     source = source.resolve()
 
-    ffmpeg_path = shutil.which("ffmpeg")
+    ffmpeg_path = resolve_executable("ffmpeg")
 
     if not ffmpeg_path:
         raise AudioExtractionError(
-            "FFmpeg was not found. Please install FFmpeg "
-            "and make sure it is available in PATH."
+            "FFmpeg was not found. Please place FFmpeg "
+            "inside the DaniClip Runtime folder or install "
+            "it and make sure it is available in PATH."
         )
 
     audio_directory = get_audio_directory(project_id)

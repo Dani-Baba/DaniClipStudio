@@ -39,21 +39,37 @@ function App() {
   useEffect(() => {
     let active = true
 
-    getBackendStatus()
-      .then((data) => {
+    async function checkBackend() {
+      try {
+        const data = await getBackendStatus()
+
         if (!active) return
 
-        setBackendStatus(data.status || 'Unknown')
-        setBackendMessage(data.message || 'Backend response received.')
-      })
-      .catch((err) => {
+        if (!data || typeof data !== 'object') {
+          throw new Error('Backend returned an empty or invalid response.')
+        }
+
+        const status =
+          typeof data.status === 'string' ? data.status : 'Unknown'
+
+        const message =
+          typeof data.message === 'string'
+            ? data.message
+            : 'Backend response received.'
+
+        setBackendStatus(status)
+        setBackendMessage(message)
+      } catch (err) {
         if (!active) return
 
         setBackendStatus('Connection failed')
         setBackendMessage(
-          err.message || 'Could not connect to backend.'
+          err?.message || 'Could not connect to backend.'
         )
-      })
+      }
+    }
+
+    checkBackend()
 
     return () => {
       active = false
@@ -88,7 +104,6 @@ function App() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
 
-        {/* Projects */}
         <Route path="/projects" element={<MyProjects />} />
         <Route
           path="/projects/:projectId"
@@ -99,7 +114,6 @@ function App() {
           element={<ProcessingWorkspace />}
         />
 
-        {/* Project Editing */}
         <Route
           path="/projects/:projectId/edit"
           element={
@@ -110,7 +124,6 @@ function App() {
           }
         />
 
-        {/* Project Generation Settings */}
         <Route
           path="/projects/:projectId/settings"
           element={
@@ -121,10 +134,8 @@ function App() {
           }
         />
 
-        {/* Main Workspace */}
         <Route path="/new-project" element={<NewProject />} />
 
-        {/* Legacy route */}
         <Route
           path="/ai-viral-clips"
           element={<Navigate to="/new-project" replace />}
@@ -132,11 +143,9 @@ function App() {
 
         <Route path="/editor" element={<ManualVideoEditor />} />
 
-        {/* Library */}
         <Route path="/clip-library" element={<ClipLibrary />} />
         <Route path="/activity" element={<ActivityHistory />} />
 
-        {/* Preferences */}
         <Route path="/storage" element={<StorageManager />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/help" element={<HelpSupport />} />

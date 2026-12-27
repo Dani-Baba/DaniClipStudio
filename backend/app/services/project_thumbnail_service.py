@@ -1,5 +1,5 @@
+
 import logging
-import shutil
 import subprocess
 import uuid
 
@@ -9,6 +9,7 @@ from app.services.storage_service import (
     get_project_directory,
     get_source_directory,
 )
+from app.services.runtime_manager import resolve_executable
 
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ def generate_project_thumbnail(
         if project_id < 1:
             raise ValueError("Project ID must be positive.")
 
-        ffmpeg_path = shutil.which("ffmpeg")
+        ffmpeg_path = resolve_executable("ffmpeg")
 
         if not ffmpeg_path:
             raise FileNotFoundError("FFmpeg executable was not found.")

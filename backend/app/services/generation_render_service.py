@@ -1,15 +1,14 @@
-
 import time
 import threading
 import tempfile
 import queue
 import json
 import re
-import shutil
+
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
-
+from app.services.runtime_manager import resolve_executable
 from sqlmodel import Session, select
 
 from app.database import engine
@@ -35,16 +34,20 @@ ACTIVE_LAYOUT = "blur_background"
 
 
 def _ffmpeg_path() -> str:
-    path = shutil.which("ffmpeg")
+    path = resolve_executable("ffmpeg")
     if not path:
-        raise RuntimeError("FFmpeg was not found in PATH.")
+        raise RuntimeError(
+            "FFmpeg was not found in DaniClip Runtime or system PATH."
+        )
     return path
 
 
 def _ffprobe_path() -> str:
-    path = shutil.which("ffprobe")
+    path = resolve_executable("ffprobe")
     if not path:
-        raise RuntimeError("FFprobe was not found in PATH.")
+        raise RuntimeError(
+            "FFprobe was not found in DaniClip Runtime or system PATH."
+        )
     return path
 
 

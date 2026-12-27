@@ -168,3 +168,14 @@ backend/dict[str
 backend/list[list[dict]]
 backend/list[str]
 backend/tuple[int
+
+
+# Root-level accidental command artifacts
+/cls
+/dir
+
+# Runtime thumbnail test artifact
+/backend/_runtime_thumbnail_test.jpg
+
+backend/app/main.py.pre_installer_safety_backup
+scripts/setup/install.ps1.pre_online_installer_backup

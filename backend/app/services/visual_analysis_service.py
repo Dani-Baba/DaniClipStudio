@@ -1,7 +1,6 @@
 
 import json
 import re
-import shutil
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -9,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from app.services.storage_service import get_project_directory
+from app.services.runtime_manager import resolve_executable
 
 
 DEFAULT_SCENE_THRESHOLD = 10.0
@@ -18,12 +18,12 @@ DEFAULT_SCENE_CLUSTER_SECONDS = 1.5
 
 
 def _get_tool_path(tool_name: str) -> str:
-    tool_path = shutil.which(tool_name)
+    tool_path = resolve_executable(tool_name)
 
     if not tool_path:
         raise RuntimeError(
-            f"{tool_name} was not found. Please make sure FFmpeg is installed "
-            "and available in PATH."
+            f"{tool_name} was not found. Please make sure FFmpeg "
+            "is available in the DaniClip Runtime folder or system PATH."
         )
 
     return tool_path
@@ -285,7 +285,6 @@ def _extract_sample_frames(
         })
 
     return frames
-
 
 
 def _analyze_video_single_pass(
