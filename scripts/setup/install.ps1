@@ -144,7 +144,7 @@ function Download-WithProgress {
             $request.AllowAutoRedirect = $true
             $request.Timeout = $TimeoutSeconds * 1000
             $request.ReadWriteTimeout = $TimeoutSeconds * 1000
-            $request.UserAgent = 'DaniClipStudio-Setup/1.1'
+            $request.UserAgent = 'DaniClipStudio-Setup/1.2'
             $request.KeepAlive = $true
             if ($existingLength -gt 0) {
                 $request.AddRange($existingLength)
@@ -152,16 +152,65 @@ function Download-WithProgress {
 
             $response = $request.GetResponse()
             $statusCode = [int]$response.StatusCode
-            $append = ($existingLength -gt 0 -and $statusCode -eq 206)
+            $append = $false
+            $expectedResponseLength = [int64]-1
 
-            # Some servers ignore Range and return the full file (HTTP 200).
-            # In that case restart safely instead of appending duplicate bytes.
-            if ($existingLength -gt 0 -and -not $append) {
-                $existingLength = 0
+            if ($statusCode -eq 206 -and $existingLength -gt 0) {
+                # Never append a partial response until the server confirms the exact
+                # byte offset requested. This prevents silently corrupting resumed files.
+                $contentRange = [string]$response.Headers['Content-Range']
+                $rangeMatch = [regex]::Match(
+                    $contentRange,
+                    '^bytes\s+(\d+)-(\d+)/(\d+|\*)$',
+                    [System.Text.RegularExpressions.RegexOptions]::IgnoreCase
+                )
+
+                if (-not $rangeMatch.Success) {
+                    throw "Server returned HTTP 206 without a valid Content-Range header. Partial data was not modified."
+                }
+
+                $rangeStart = [int64]$rangeMatch.Groups[1].Value
+                $rangeEnd = [int64]$rangeMatch.Groups[2].Value
+                if ($rangeStart -ne $existingLength -or $rangeEnd -lt $rangeStart) {
+                    throw "Server returned an unexpected Content-Range ($contentRange). Expected start byte $existingLength. Partial data was not modified."
+                }
+
+                $expectedResponseLength = $rangeEnd - $rangeStart + 1
+                $responseLength = [int64]$response.ContentLength
+                if ($responseLength -gt 0 -and $responseLength -ne $expectedResponseLength) {
+                    throw "Content-Range length does not match Content-Length. Partial data was not modified."
+                }
+
+                if ($rangeMatch.Groups[3].Value -ne '*') {
+                    $total = [int64]$rangeMatch.Groups[3].Value
+                    if ($rangeEnd -ge $total) {
+                        throw "Server returned an invalid total size in Content-Range. Partial data was not modified."
+                    }
+                }
+                else {
+                    $total = [int64]-1
+                }
+
+                $append = $true
+            }
+            else {
+                if ($statusCode -eq 206) {
+                    throw "Server returned HTTP 206 without a resume request. Refusing an incomplete download."
+                }
+
+                # Some servers ignore Range and return the full file (HTTP 200).
+                # Preserve the old partial before safely restarting from byte zero.
+                if ($existingLength -gt 0) {
+                    $preservedPartial = "$partialPath.range-ignored-$([guid]::NewGuid().ToString('N'))"
+                    Move-Item -LiteralPath $partialPath -Destination $preservedPartial
+                    Write-Host "Server ignored the resume request; previous partial was preserved as $preservedPartial" -ForegroundColor Yellow
+                    $existingLength = 0
+                }
+
+                $responseLength = [int64]$response.ContentLength
+                $total = if ($responseLength -gt 0) { $responseLength } else { [int64]-1 }
             }
 
-            $responseLength = [int64]$response.ContentLength
-            $total = if ($responseLength -gt 0) { $existingLength + $responseLength } else { [int64]-1 }
             $inputStream = $response.GetResponseStream()
 
             if ($append) {
@@ -210,6 +259,10 @@ function Download-WithProgress {
             $outputStream.Flush()
             $outputStream.Dispose()
             $outputStream = $null
+
+            if ($expectedResponseLength -gt 0 -and $sessionDownloaded -ne $expectedResponseLength) {
+                throw "Resumed response ended early. Received $sessionDownloaded bytes; expected $expectedResponseLength bytes."
+            }
 
             $finalLength = (Get-Item -LiteralPath $partialPath).Length
             if ($total -gt 0 -and $finalLength -ne $total) {
@@ -511,8 +564,10 @@ function Install-PortableFfmpeg {
 function Test-ModelFiles {
     param([string]$Directory)
 
+    # The Sherpa archive has appeared in two valid layouts:
+    # 1) A large encoder.int8.onnx file containing all encoder weights.
+    # 2) A smaller encoder.int8.onnx plus adjacent encoder.int8.weights external data.
     $minimumSizes = @{
-        "encoder.int8.onnx" = 500MB
         "decoder.int8.onnx" = 1MB
         "joiner.int8.onnx"  = 500KB
         "tokens.txt"        = 1KB
@@ -526,8 +581,30 @@ function Test-ModelFiles {
         }
 
         $info = Get-Item -LiteralPath $path
-
         if ($info.Length -lt $minimumSizes[$file]) {
+            return $false
+        }
+    }
+
+    $encoderPath = Join-Path $Directory "encoder.int8.onnx"
+    if (-not (Test-Path -LiteralPath $encoderPath -PathType Leaf)) {
+        return $false
+    }
+
+    $encoderSize = (Get-Item -LiteralPath $encoderPath).Length
+    if ($encoderSize -lt 10MB) {
+        return $false
+    }
+
+    # Older archives store all weights inside the ONNX file. Newer archives
+    # store the large tensor data in encoder.int8.weights beside the ONNX file.
+    if ($encoderSize -lt 500MB) {
+        $weightsPath = Join-Path $Directory "encoder.int8.weights"
+        if (-not (Test-Path -LiteralPath $weightsPath -PathType Leaf)) {
+            return $false
+        }
+
+        if ((Get-Item -LiteralPath $weightsPath).Length -lt 500MB) {
             return $false
         }
     }
@@ -717,9 +794,20 @@ try {
             Stop-Setup "Could not upgrade pip."
         }
 
-        & $VenvPython -m pip install --retries 5 --timeout 60 -r $Requirements
-        if ($LASTEXITCODE -ne 0) {
-            Stop-Setup "Backend dependency installation failed."
+        Write-Host "Trying the official PyPI package index first..." -ForegroundColor Cyan
+        & $VenvPython -m pip install --disable-pip-version-check --retries 5 --timeout 60 `
+            --index-url "https://pypi.org/simple" -r $Requirements
+        $pipInstallExit = $LASTEXITCODE
+
+        if ($pipInstallExit -ne 0) {
+            Write-Host "Official PyPI did not complete successfully. Retrying with the Aliyun PyPI mirror..." -ForegroundColor Yellow
+            & $VenvPython -m pip install --disable-pip-version-check --retries 5 --timeout 60 `
+                --index-url "https://mirrors.aliyun.com/pypi/simple" -r $Requirements
+            $pipInstallExit = $LASTEXITCODE
+        }
+
+        if ($pipInstallExit -ne 0) {
+            Stop-Setup "Backend dependency installation failed on both official PyPI and the Aliyun fallback."
         }
     }
 
