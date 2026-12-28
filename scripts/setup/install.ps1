@@ -1,4 +1,4 @@
-﻿param(
+param(
     [Parameter(Mandatory = $true)]
     [string]$InstallRoot
 )
@@ -612,6 +612,118 @@ function Test-ModelFiles {
     return $true
 }
 
+
+function Test-FrontendDependencies {
+    param(
+        [string]$NodeExecutable,
+        [string]$FrontendDirectory
+    )
+
+    $lockPath = Join-Path $FrontendDirectory "package-lock.json"
+    if (-not (Test-Path -LiteralPath $lockPath -PathType Leaf)) {
+        Write-Host "Frontend lockfile is missing; dependencies cannot be verified." -ForegroundColor Yellow
+        return $false
+    }
+
+    # Node.js reads package-lock v3 safely and compares every direct dependency
+    # and devDependency with the exact version installed in node_modules.
+    $verificationScript = @'
+const fs = require("fs");
+const path = require("path");
+
+const lockPath = process.argv[1];
+const frontendDirectory = process.argv[2];
+
+function fail(message) {
+    console.error("[MISMATCH] " + message);
+    process.exitCode = 1;
+}
+
+try {
+    const lock = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+
+    if (lock.lockfileVersion !== 3) {
+        throw new Error("Expected package-lock version 3; found " + lock.lockfileVersion);
+    }
+
+    const rootPackage = lock.packages && lock.packages[""];
+    if (!rootPackage) {
+        throw new Error("The package-lock root package entry is missing.");
+    }
+
+    const dependencies = Object.assign(
+        {},
+        rootPackage.dependencies || {},
+        rootPackage.devDependencies || {}
+    );
+
+    const names = Object.keys(dependencies);
+    if (names.length === 0) {
+        throw new Error("No root dependencies were found in package-lock.json.");
+    }
+
+    let validCount = 0;
+
+    for (const name of names) {
+        const lockedPackage = lock.packages["node_modules/" + name];
+        if (!lockedPackage || typeof lockedPackage.version !== "string") {
+            fail(name + ": exact version is missing from package-lock.json.");
+            continue;
+        }
+
+        const packageJsonPath = path.join(
+            frontendDirectory,
+            "node_modules",
+            name,
+            "package.json"
+        );
+
+        if (!fs.existsSync(packageJsonPath)) {
+            fail(name + ": package is not installed (expected " + lockedPackage.version + ").");
+            continue;
+        }
+
+        let installedPackage;
+        try {
+            installedPackage = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
+        } catch (error) {
+            fail(name + ": installed package.json cannot be read.");
+            continue;
+        }
+
+        if (installedPackage.version !== lockedPackage.version) {
+            fail(
+                name + ": expected " + lockedPackage.version +
+                ", found " + (installedPackage.version || "unknown") + "."
+            );
+            continue;
+        }
+
+        validCount++;
+        console.log("[OK] " + name + "@" + lockedPackage.version);
+    }
+
+    if (process.exitCode !== 1) {
+        console.log("Verified " + validCount + " exact root dependency versions.");
+    }
+} catch (error) {
+    console.error("[ERROR] " + error.message);
+    process.exitCode = 1;
+}
+'@
+
+    $verificationOutput = @(
+        & $NodeExecutable -e $verificationScript $lockPath $FrontendDirectory 2>&1
+    )
+    $verificationExitCode = $LASTEXITCODE
+
+    foreach ($line in $verificationOutput) {
+        Write-Host ([string]$line)
+    }
+
+    return ($verificationExitCode -eq 0)
+}
+
 try {
     New-Item -ItemType Directory -Force -Path $LogDirectory | Out-Null
     Set-Location $InstallRoot
@@ -667,34 +779,176 @@ try {
     }
 
 
-    Write-Step "Preparing portable runtimes (no Winget required)"
-    Write-OverallProgress -Percent 10 -Stage "Preparing portable runtimes"
+    Write-Step "Checking installed runtimes (system-first, portable fallback)"
+    Write-OverallProgress -Percent 10 -Stage "Checking installed runtimes"
 
-    New-Item -ItemType Directory -Force -Path $RuntimeRoot | Out-Null
-    New-Item -ItemType Directory -Force -Path $DownloadCache | Out-Null
+    $python = $null
+    $pythonBasePrefix = $null
+    $node = $null
+    $npm = $null
+    $ffmpeg = $null
+    $ffprobe = $null
 
-    Install-PortablePython
-    Install-PortableNode
-    Install-PortableFfmpeg
-    Write-OverallProgress -Percent 35 -Stage "Portable runtimes ready"
+    # Python: reuse a working system Python 3.11 installation first.
+    $pythonCommand = Get-Command "python.exe" -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($pythonCommand) {
+        $candidatePython = $pythonCommand.Path
+        $candidateVersion = & $candidatePython --version 2>&1
+        $candidateExit = $LASTEXITCODE
+        if ($candidateExit -eq 0 -and $candidateVersion -match "^Python 3\.11\.") {
+            & $candidatePython -m pip --version *> $null
+            $pipExit = $LASTEXITCODE
 
-    $python = Join-Path $PythonRoot "python.exe"
-    $node = Join-Path $NodeRoot "node.exe"
-    $npm = Join-Path $NodeRoot "npm.cmd"
-    $ffmpeg = Join-Path $FfmpegRoot "bin\ffmpeg.exe"
-    $ffprobe = Join-Path $FfmpegRoot "bin\ffprobe.exe"
+            if ($pipExit -eq 0) {
+                $venvProbe = Join-Path $env:TEMP ("daniclip-python-venv-test-" + [guid]::NewGuid().ToString("N"))
+                & $candidatePython -m venv $venvProbe *> $null
+                $venvProbeExit = $LASTEXITCODE
+                $venvProbePython = Join-Path $venvProbe "Scripts\python.exe"
+                $venvProbeRunExit = 1
+                if ($venvProbeExit -eq 0 -and (Test-Path -LiteralPath $venvProbePython -PathType Leaf)) {
+                    & $venvProbePython --version *> $null
+                    $venvProbeRunExit = $LASTEXITCODE
+                }
 
-    foreach ($runtimePath in @($python, $node, $npm, $ffmpeg, $ffprobe)) {
-        if (-not (Test-Path -LiteralPath $runtimePath -PathType Leaf)) {
-            Stop-Setup "Required portable runtime file is missing: $runtimePath"
+                if ($venvProbeExit -eq 0 -and $venvProbeRunExit -eq 0 -and
+                    (Test-Path -LiteralPath $venvProbePython -PathType Leaf)) {
+                    $python = $candidatePython
+                    $pythonBasePrefix = (& $python -c "import sys; print(sys.base_prefix)" 2>$null).Trim()
+                    $basePrefixExit = $LASTEXITCODE
+                    if ($basePrefixExit -ne 0 -or [string]::IsNullOrWhiteSpace($pythonBasePrefix)) {
+                        $python = $null
+                        $pythonBasePrefix = $null
+                        Write-Host "System Python base-prefix validation failed. Portable fallback will be used." -ForegroundColor Yellow
+                    }
+                    else {
+                        Write-Host "System Python is ready: $candidateVersion ($python)" -ForegroundColor Green
+                    }
+                }
+                else {
+                    Write-Host "System Python was found, but its venv support failed validation. Portable fallback will be used if needed." -ForegroundColor Yellow
+                }
+
+                if (Test-Path -LiteralPath $venvProbe) {
+                    Remove-Item -LiteralPath $venvProbe -Recurse -Force
+                }
+            }
+            else {
+                Write-Host "System Python was found, but pip is not working. Portable fallback will be used if needed." -ForegroundColor Yellow
+            }
+        }
+        else {
+            Write-Host "System Python is not Python 3.11. Portable fallback will be used if needed." -ForegroundColor Yellow
         }
     }
 
-    $env:Path = "$PythonRoot;$NodeRoot;$(Join-Path $FfmpegRoot 'bin');$env:Path"
+    if (-not $python) {
+        Write-Host "No suitable system Python 3.11 found. Preparing portable Python..." -ForegroundColor Yellow
+        New-Item -ItemType Directory -Force -Path $RuntimeRoot, $DownloadCache | Out-Null
+        Install-PortablePython
+        $python = Join-Path $PythonRoot "python.exe"
+        if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
+            Stop-Setup "Portable Python installation did not produce python.exe."
+        }
+        $pythonBasePrefix = (& $python -c "import sys; print(sys.base_prefix)" 2>$null).Trim()
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($pythonBasePrefix)) {
+            Stop-Setup "Could not determine the selected Python base prefix."
+        }
+        Write-Host "Using portable Python: $(& $python --version)" -ForegroundColor Green
+    }
 
-    Write-Host "Python: $(& $python --version)"
-    Write-Host "Node: $(& $node --version)"
-    Write-Host "npm: $(& $npm --version)"
+    # Node.js and npm: both must be present and functional before reusing system installs.
+    $nodeCommand = Get-Command "node.exe" -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    $npmCommand = Get-Command "npm.cmd" -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+
+    if ($nodeCommand -and $npmCommand) {
+        $candidateNode = $nodeCommand.Path
+        $candidateNpm = $npmCommand.Path
+        $candidateNodeVersion = & $candidateNode --version 2>&1
+        $nodeExit = $LASTEXITCODE
+        $candidateNpmVersion = & $candidateNpm --version 2>&1
+        $npmExit = $LASTEXITCODE
+
+        if ($nodeExit -eq 0 -and $npmExit -eq 0 -and
+            $candidateNodeVersion -match "^v24\." -and
+            $candidateNpmVersion -match "^\d+\.") {
+            $node = $candidateNode
+            $npm = $candidateNpm
+            Write-Host "System Node.js is ready: $candidateNodeVersion; npm: $candidateNpmVersion" -ForegroundColor Green
+        }
+        else {
+            Write-Host "System Node.js/npm failed version or execution validation. Portable fallback will be used." -ForegroundColor Yellow
+        }
+    }
+
+    if (-not $node -or -not $npm) {
+        Write-Host "No suitable system Node.js 24 + npm found. Preparing portable Node.js..." -ForegroundColor Yellow
+        New-Item -ItemType Directory -Force -Path $RuntimeRoot, $DownloadCache | Out-Null
+        Install-PortableNode
+        $node = Join-Path $NodeRoot "node.exe"
+        $npm = Join-Path $NodeRoot "npm.cmd"
+        if (-not (Test-Path -LiteralPath $node -PathType Leaf) -or
+            -not (Test-Path -LiteralPath $npm -PathType Leaf)) {
+            Stop-Setup "Portable Node.js installation did not produce node.exe and npm.cmd."
+        }
+    }
+
+    # FFmpeg and FFprobe are validated independently as a pair.
+    $ffmpegCommand = Get-Command "ffmpeg.exe" -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    $ffprobeCommand = Get-Command "ffprobe.exe" -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+
+    if ($ffmpegCommand -and $ffprobeCommand) {
+        $candidateFfmpeg = $ffmpegCommand.Path
+        $candidateFfprobe = $ffprobeCommand.Path
+        & $candidateFfmpeg -version *> $null
+        $ffmpegExit = $LASTEXITCODE
+        & $candidateFfprobe -version *> $null
+        $ffprobeExit = $LASTEXITCODE
+
+        if ($ffmpegExit -eq 0 -and $ffprobeExit -eq 0) {
+            $ffmpeg = $candidateFfmpeg
+            $ffprobe = $candidateFfprobe
+            Write-Host "System FFmpeg and FFprobe are ready." -ForegroundColor Green
+        }
+        else {
+            Write-Host "System FFmpeg/FFprobe failed validation. Portable fallback will be used." -ForegroundColor Yellow
+        }
+    }
+
+    if (-not $ffmpeg -or -not $ffprobe) {
+        Write-Host "No working system FFmpeg + FFprobe pair found. Preparing portable FFmpeg..." -ForegroundColor Yellow
+        New-Item -ItemType Directory -Force -Path $RuntimeRoot, $DownloadCache | Out-Null
+        Install-PortableFfmpeg
+        $ffmpeg = Join-Path $FfmpegRoot "bin\ffmpeg.exe"
+        $ffprobe = Join-Path $FfmpegRoot "bin\ffprobe.exe"
+        if (-not (Test-Path -LiteralPath $ffmpeg -PathType Leaf) -or
+            -not (Test-Path -LiteralPath $ffprobe -PathType Leaf)) {
+            Stop-Setup "Portable FFmpeg installation did not produce ffmpeg.exe and ffprobe.exe."
+        }
+    }
+
+    # Add only selected portable runtime folders. Existing system PATH remains intact.
+    $selectedRuntimePaths = @()
+    if ($python.StartsWith($PythonRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $selectedRuntimePaths += $PythonRoot
+    }
+    if ($node.StartsWith($NodeRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $selectedRuntimePaths += $NodeRoot
+    }
+    if ($ffmpeg.StartsWith($FfmpegRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $selectedRuntimePaths += (Join-Path $FfmpegRoot "bin")
+    }
+    if ($selectedRuntimePaths.Count -gt 0) {
+        $env:Path = (($selectedRuntimePaths + @($env:Path)) -join ';')
+    }
+
+    Write-Host "Selected Python: $(& $python --version) | $python"
+    Write-Host "Selected Node: $(& $node --version) | $node"
+    Write-Host "Selected npm: $(& $npm --version) | $npm"
 
     $ffmpegVersion = & $ffmpeg -version 2>&1
     if ($LASTEXITCODE -ne 0) {
@@ -707,6 +961,8 @@ try {
         Stop-Setup "FFprobe version check failed."
     }
     Write-Host ($ffprobeVersion | Select-Object -First 1)
+
+    Write-OverallProgress -Percent 35 -Stage "Required runtimes ready"
 
     Write-Step "Preparing application data folders"
     Write-OverallProgress -Percent 40 -Stage "Preparing application folders"
@@ -734,7 +990,7 @@ try {
     }
 
     $VenvDirectory = Join-Path $Backend ".venv"
-    $VenvBackup = Join-Path $Backend ".venv.before_portable_runtime"
+    $VenvBackup = Join-Path $Backend ".venv.before_runtime_switch"
 
     if (Test-Path -LiteralPath $VenvDirectory) {
         $reuseVenv = $false
@@ -743,19 +999,30 @@ try {
             try {
                 $venvBase = (& $VenvPython -c "import sys; print(sys.base_prefix)" 2>$null).Trim()
                 if ($LASTEXITCODE -eq 0 -and
-                    $venvBase.StartsWith($PythonRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
-                    $reuseVenv = $true
+                    -not [string]::IsNullOrWhiteSpace($venvBase) -and
+                    -not [string]::IsNullOrWhiteSpace($pythonBasePrefix)) {
+                    $venvBaseNormalized = [System.IO.Path]::GetFullPath($venvBase).TrimEnd([char[]]@('\', '/'))
+                    $selectedBaseNormalized = [System.IO.Path]::GetFullPath($pythonBasePrefix).TrimEnd([char[]]@('\', '/'))
+
+                    if ($venvBaseNormalized -ieq $selectedBaseNormalized) {
+                        $reuseVenv = $true
+                    }
                 }
             }
-            catch {}
+            catch {
+                Write-Host "Could not verify the existing .venv Python base. It will be preserved as a backup before recreation." -ForegroundColor Yellow
+            }
         }
 
-        if (-not $reuseVenv) {
+        if ($reuseVenv) {
+            Write-Host "Existing backend .venv matches the selected Python installation; reusing it." -ForegroundColor Green
+        }
+        else {
             if (Test-Path -LiteralPath $VenvBackup) {
-                Stop-Setup "Existing .venv uses a different Python and .venv.before_portable_runtime already exists. Both are preserved; rename the backup before retrying."
+                Stop-Setup "Existing .venv is not compatible with the selected Python, and .venv.before_runtime_switch already exists. Both folders are preserved; rename the backup before retrying."
             }
 
-            Write-Host "Preserving the previous backend .venv as .venv.before_portable_runtime"
+            Write-Host "Existing .venv uses a different Python. Preserving it as .venv.before_runtime_switch." -ForegroundColor Yellow
             Move-Item -LiteralPath $VenvDirectory -Destination $VenvBackup
         }
     }
@@ -834,42 +1101,114 @@ try {
     $lockHash = (Get-FileHash -LiteralPath "package-lock.json" -Algorithm SHA256).Hash.ToLowerInvariant()
     $frontendMarker = Join-Path "node_modules" ".daniclip-dependencies.sha256"
     $frontendDependenciesReady = $false
+    $savedLockHash = ""
 
     if ((Test-Path -LiteralPath "node_modules" -PathType Container) -and
         (Test-Path -LiteralPath $frontendMarker -PathType Leaf)) {
         $savedLockHash = (Get-Content -LiteralPath $frontendMarker -Raw).Trim()
-        if ($savedLockHash -eq $lockHash) {
-            $frontendDependenciesReady = $true
-        }
     }
 
-    if (-not $frontendDependenciesReady -and (Test-Path -LiteralPath "node_modules" -PathType Container)) {
-        Write-Host "Checking existing frontend packages before downloading anything..."
-        & $npm ls --depth=0 *> $null
-        if ($LASTEXITCODE -eq 0) {
-            $frontendDependenciesReady = $true
-            Set-Content -LiteralPath $frontendMarker -Value $lockHash -Encoding ASCII
+    if (Test-Path -LiteralPath "node_modules" -PathType Container) {
+        if ($savedLockHash -ne $lockHash) {
+            Write-Host "Frontend lockfile marker is missing or outdated; exact lockfile installation is required." -ForegroundColor Yellow
+        }
+        else {
+            Write-Host "Checking exact frontend dependency versions before reusing node_modules..."
+            $frontendDependenciesReady = Test-FrontendDependencies `
+                -NodeExecutable $node -FrontendDirectory $Frontend
+
+            if ($frontendDependenciesReady) {
+                & $npm ls --depth=0 *> $null
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host "npm reports an incomplete or invalid dependency tree." -ForegroundColor Yellow
+                    $frontendDependenciesReady = $false
+                }
+            }
         }
     }
 
     if ($frontendDependenciesReady) {
-        Write-Host "Frontend dependencies already installed; skipping npm ci." -ForegroundColor Green
+        Write-Host "Lockfile hash and all direct dependency versions match; skipping npm ci." -ForegroundColor Green
     }
     else {
+        $nodeModulesBackup = $null
+
+        if (Test-Path -LiteralPath "node_modules" -PathType Container) {
+            $backupName = "node_modules.before_setup_" + (Get-Date -Format "yyyyMMdd_HHmmss")
+            $nodeModulesBackup = Join-Path $Frontend $backupName
+
+            if (Test-Path -LiteralPath $nodeModulesBackup) {
+                Pop-Location
+                Stop-Setup "A frontend dependency backup already exists at $nodeModulesBackup. It has been preserved; resolve it before retrying."
+            }
+
+            Write-Host "Preserving existing node_modules before npm ci..."
+            Move-Item -LiteralPath "node_modules" -Destination $nodeModulesBackup
+
+            if (-not (Test-Path -LiteralPath $nodeModulesBackup -PathType Container)) {
+                Pop-Location
+                Stop-Setup "Could not preserve the previous node_modules folder. npm ci was not started."
+            }
+        }
+
         Write-Host "Frontend dependencies need installation; running npm ci..."
         & $npm ci --no-audit --no-fund
+        $npmCiExitCode = $LASTEXITCODE
 
-        if ($LASTEXITCODE -ne 0) {
+        if ($npmCiExitCode -ne 0) {
+            if (Test-Path -LiteralPath "node_modules" -PathType Container) {
+                Remove-Item -LiteralPath "node_modules" -Recurse -Force
+            }
+
+            if ($nodeModulesBackup -and (Test-Path -LiteralPath $nodeModulesBackup -PathType Container)) {
+                Move-Item -LiteralPath $nodeModulesBackup -Destination "node_modules"
+                Write-Host "Previous frontend dependencies have been restored." -ForegroundColor Yellow
+            }
+
             Pop-Location
-            Stop-Setup "Frontend dependency installation failed."
+            Stop-Setup "Frontend dependency installation failed. Previous node_modules was restored when available."
         }
 
         if (-not (Test-Path -LiteralPath "node_modules" -PathType Container)) {
+            if ($nodeModulesBackup -and (Test-Path -LiteralPath $nodeModulesBackup -PathType Container)) {
+                Move-Item -LiteralPath $nodeModulesBackup -Destination "node_modules"
+            }
+
             Pop-Location
-            Stop-Setup "npm ci completed but node_modules was not created."
+            Stop-Setup "npm ci completed but node_modules was not created. Previous dependencies were restored when available."
+        }
+
+        Write-Host "Verifying newly installed frontend dependency versions..."
+        $installedFrontendReady = Test-FrontendDependencies `
+            -NodeExecutable $node -FrontendDirectory $Frontend
+
+        if ($installedFrontendReady) {
+            & $npm ls --depth=0 *> $null
+            $installedFrontendReady = ($LASTEXITCODE -eq 0)
+        }
+
+        if (-not $installedFrontendReady) {
+            Remove-Item -LiteralPath "node_modules" -Recurse -Force
+
+            if ($nodeModulesBackup -and (Test-Path -LiteralPath $nodeModulesBackup -PathType Container)) {
+                Move-Item -LiteralPath $nodeModulesBackup -Destination "node_modules"
+                Write-Host "Previous frontend dependencies have been restored." -ForegroundColor Yellow
+            }
+
+            Pop-Location
+            Stop-Setup "New frontend dependencies failed exact-version validation. Previous dependencies were restored when available."
         }
 
         Set-Content -LiteralPath $frontendMarker -Value $lockHash -Encoding ASCII
+
+        if ($nodeModulesBackup -and (Test-Path -LiteralPath $nodeModulesBackup -PathType Container)) {
+            try {
+                Remove-Item -LiteralPath $nodeModulesBackup -Recurse -Force
+            }
+            catch {
+                Write-Host "Warning: validated dependencies are ready, but the old backup remains at $nodeModulesBackup" -ForegroundColor Yellow
+            }
+        }
     }
 
     & $npm run build
@@ -941,9 +1280,67 @@ try {
             Stop-Setup "Downloaded model archive is unexpectedly small. It has been preserved for inspection."
         }
 
+        Write-Step "Validating ASR model archive"
+
+        # Read the complete bzip2 tar stream before extraction. This verifies the
+        # archive stream and lists each member path.
+        $archiveEntries = @(& tar.exe -tjf $Archive 2>&1)
+        $archiveTestExitCode = $LASTEXITCODE
+
+        if ($archiveTestExitCode -ne 0 -or $archiveEntries.Count -eq 0) {
+            $invalidArchive = "$Archive.invalid-$([guid]::NewGuid().ToString('N'))"
+            Move-Item -LiteralPath $Archive -Destination $invalidArchive
+            Stop-Setup "ASR model archive integrity test failed. The archive was preserved as $invalidArchive; extraction was not started."
+        }
+
+        # bsdtar verbose mode identifies member types. This model needs only
+        # ordinary files and directories, so reject links and special entries.
+        $archiveDetails = @(& tar.exe -tvvjf $Archive 2>&1)
+        $archiveDetailsExitCode = $LASTEXITCODE
+
+        if ($archiveDetailsExitCode -ne 0 -or $archiveDetails.Count -eq 0) {
+            $invalidArchive = "$Archive.invalid-$([guid]::NewGuid().ToString('N'))"
+            Move-Item -LiteralPath $Archive -Destination $invalidArchive
+            Stop-Setup "ASR model archive member-type validation failed. The archive was preserved as $invalidArchive; extraction was not started."
+        }
+
+        foreach ($archiveDetail in $archiveDetails) {
+            $detailText = ([string]$archiveDetail).Trim()
+
+            if ([string]::IsNullOrWhiteSpace($detailText)) {
+                continue
+            }
+
+            # bsdtar -tv output starts with the Unix file-type character:
+            # '-' for regular files, 'd' for directories, 'l' for symlinks.
+            # Hard links are reported with a "link to" target by bsdtar.
+            if ($detailText -notmatch '^[\-d]' -or
+                $detailText -match '(?i)\s(?:->|link to)\s') {
+                $unsafeArchive = "$Archive.unsafe-$([guid]::NewGuid().ToString('N'))"
+                Move-Item -LiteralPath $Archive -Destination $unsafeArchive
+                Stop-Setup "ASR model archive contains a link or unsupported special entry. The archive was preserved as $unsafeArchive; extraction was not started."
+            }
+        }
+
+        # Reject absolute paths, drive-qualified paths, and parent-directory hops.
+        foreach ($archiveEntry in $archiveEntries) {
+            $entryPath = ([string]$archiveEntry).Trim().Replace('\', '/')
+
+            while ($entryPath.StartsWith("./")) {
+                $entryPath = $entryPath.Substring(2)
+            }
+
+            if ($entryPath -match '(^/|^[A-Za-z]:|(^|/)\.\.(/|$))') {
+                $unsafeArchive = "$Archive.unsafe-$([guid]::NewGuid().ToString('N'))"
+                Move-Item -LiteralPath $Archive -Destination $unsafeArchive
+                Stop-Setup "ASR model archive contains an unsafe path. The archive was preserved as $unsafeArchive; extraction was not started."
+            }
+        }
+
+        Write-Host "ASR archive integrity, member types, and entry paths passed validation." -ForegroundColor Green
         Write-Step "Extracting ASR model archive"
 
-        & tar -xjf $Archive -C $WorkDirectory
+        & tar.exe -xjf $Archive -C $WorkDirectory
 
         if ($LASTEXITCODE -ne 0) {
             Stop-Setup "ASR model archive extraction failed. Temporary download has been preserved."
