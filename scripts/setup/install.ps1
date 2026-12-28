@@ -292,10 +292,157 @@ function Download-WithProgress {
     }
 }
 
+function Get-Aria2Executable {
+    $aria2Version = "1.37.0"
+    $aria2FolderName = "aria2-1.37.0-win-64bit-build1"
+    $aria2Root = Join-Path $RuntimeRoot ".daniclip-aria2"
+    $aria2Exe = Join-Path $aria2Root "$aria2FolderName\aria2c.exe"
+
+    $aria2Zip = Join-Path $DownloadCache "aria2-1.37.0-win-64bit-build1.zip"
+    $aria2Url = "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip"
+    $aria2Sha256 = "67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288"
+
+    if (Test-Path -LiteralPath $aria2Exe -PathType Leaf) {
+        & $aria2Exe --version *> $null
+
+        if ($LASTEXITCODE -eq 0) {
+            return $aria2Exe
+        }
+
+        Stop-Setup "Existing aria2 executable failed validation. It has been preserved."
+    }
+
+    if (Test-Path -LiteralPath $aria2Root) {
+        Stop-Setup "Incomplete aria2 folder exists. It has been preserved."
+    }
+
+    New-Item -ItemType Directory -Force -Path $DownloadCache | Out-Null
+
+    if (Test-Path -LiteralPath $aria2Zip -PathType Leaf) {
+        $cachedHash = Get-ArchiveSha256 -Path $aria2Zip
+
+        if ($cachedHash -ne $aria2Sha256) {
+            $staleZip = "$aria2Zip.invalid-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+            Move-Item -LiteralPath $aria2Zip -Destination $staleZip
+            Write-Host "Preserved invalid aria2 archive: $staleZip" -ForegroundColor Yellow
+        }
+    }
+
+    if (-not (Test-Path -LiteralPath $aria2Zip -PathType Leaf)) {
+        Download-WithProgress -Url $aria2Url -Destination $aria2Zip `
+            -DisplayName "aria2 download helper" -TimeoutSeconds 600
+    }
+
+    $actualHash = Get-ArchiveSha256 -Path $aria2Zip
+
+    if ($actualHash -ne $aria2Sha256) {
+        Stop-Setup "aria2 SHA-256 verification failed. The archive has been preserved."
+    }
+
+    $extractRoot = Join-Path $RuntimeRoot (".daniclip-aria2-" + [guid]::NewGuid().ToString("N"))
+
+    try {
+        Expand-Archive -LiteralPath $aria2Zip -DestinationPath $extractRoot -Force
+
+        $extractedExe = Join-Path $extractRoot "$aria2FolderName\aria2c.exe"
+
+        if (-not (Test-Path -LiteralPath $extractedExe -PathType Leaf)) {
+            throw "Expected aria2 executable was not found."
+        }
+
+        Move-Item -LiteralPath $extractRoot -Destination $aria2Root
+    }
+    catch {
+        Stop-Setup "aria2 extraction failed. Temporary files have been preserved. $($_.Exception.Message)"
+    }
+
+    & $aria2Exe --version *> $null
+
+    if ($LASTEXITCODE -ne 0) {
+        Stop-Setup "Extracted aria2 executable failed validation."
+    }
+
+    Write-Host "aria2 $aria2Version is ready." -ForegroundColor Green
+
+    return $aria2Exe
+}
+
 function Get-ArchiveSha256 {
     param([string]$Path)
 
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+function Download-LargeFileWithAria2 {
+    param(
+        [string]$Url,
+        [string]$Destination,
+        [string]$DisplayName,
+        [int]$TimeoutSeconds = 1800
+    )
+
+    if (Test-Path -LiteralPath $Destination -PathType Leaf) {
+        Write-Host "$DisplayName already exists; keeping it for validation." -ForegroundColor Yellow
+        return
+    }
+
+    $legacyPartialPath = "$Destination.part"
+
+    # Resume partial downloads created by the previous PowerShell downloader.
+    if (Test-Path -LiteralPath $legacyPartialPath -PathType Leaf) {
+        Write-Host "Previous PowerShell partial download found. Resuming it safely..." -ForegroundColor Yellow
+
+        Download-WithProgress -Url $Url -Destination $Destination `
+            -DisplayName $DisplayName -TimeoutSeconds $TimeoutSeconds
+
+        return
+    }
+
+    $aria2Exe = Get-Aria2Executable
+    $destinationDirectory = Split-Path -Parent $Destination
+    $aria2PartialName = (Split-Path -Leaf $Destination) + ".aria2.part"
+    $aria2PartialPath = Join-Path $destinationDirectory $aria2PartialName
+
+    Write-Host "Downloading $DisplayName using aria2..." -ForegroundColor Cyan
+
+    $aria2Args = @(
+        "--continue=true"
+        "--allow-overwrite=false"
+        "--auto-file-renaming=false"
+        "--file-allocation=none"
+        "--max-tries=3"
+        "--retry-wait=3"
+        "--timeout=$TimeoutSeconds"
+        "--connect-timeout=30"
+        "--summary-interval=1"
+        "-x8"
+        "-s8"
+        "-k1M"
+        "-d"
+        $destinationDirectory
+        "-o"
+        $aria2PartialName
+        $Url
+    )
+
+    & $aria2Exe @aria2Args
+    $aria2ExitCode = $LASTEXITCODE
+
+    if ($aria2ExitCode -eq 0 -and
+        (Test-Path -LiteralPath $aria2PartialPath -PathType Leaf)) {
+
+        try {
+            Move-Item -LiteralPath $aria2PartialPath -Destination $Destination -ErrorAction Stop
+            Write-Host "$DisplayName download completed with aria2." -ForegroundColor Green
+            return
+        }
+        catch {
+            Write-Host "Could not finalize aria2 download. Preserving partial files and using PowerShell fallback." -ForegroundColor Yellow
+        }
+    }
+
+    Download-WithProgress -Url $Url -Destination $Destination `
+        -DisplayName $DisplayName -TimeoutSeconds $TimeoutSeconds
 }
 
 function Download-VerifiedArchive {
@@ -553,7 +700,7 @@ function Install-PortableFfmpeg {
             Move-Item -LiteralPath "$archive.part" -Destination $stalePartial
             Write-Host "Preserved an old partial FFmpeg download as $stalePartial" -ForegroundColor Yellow
         }
-        Download-WithProgress -Url $FfmpegArchiveUrl -Destination $archive `
+          Download-LargeFileWithAria2 -Url $FfmpegArchiveUrl -Destination $archive `
             -DisplayName "FFmpeg essentials archive" -TimeoutSeconds 1800
     }
 
@@ -1149,55 +1296,114 @@ try {
         Stop-Setup "Existing backend .venv is not using Python 3.11. It has been preserved. Please back it up and rename backend\.venv before retrying."
     }
 
-    Write-Host "Backend environment: $venvVersion"
-
     Write-Step "Checking backend dependencies"
     Write-OverallProgress -Percent 52 -Stage "Checking backend dependencies"
 
-    # --no-index makes this a local-only check: no packages are downloaded.
+    # Record Python and pip environment for troubleshooting.
+    Add-Content -LiteralPath $LogFile -Value "========== BACKEND PIP DIAGNOSTICS =========="
+    Add-Content -LiteralPath $LogFile -Value "Python executable: $VenvPython"
+    Add-Content -LiteralPath $LogFile -Value "Requirements file: $Requirements"
+
+    $pipVersionOutput = & $VenvPython -m pip --version 2>&1
+    Add-Content -LiteralPath $LogFile -Value ($pipVersionOutput | Out-String)
+
+    $pythonVersionOutput = & $VenvPython --version 2>&1
+    Add-Content -LiteralPath $LogFile -Value ($pythonVersionOutput | Out-String)
+
+    # Local-only dependency check; no network downloads.
     $dependencyCheckOutput = & $VenvPython -m pip install --dry-run --no-index -r $Requirements 2>&1
     $dependencyCheckExit = $LASTEXITCODE
+
+    Add-Content -LiteralPath $LogFile -Value "Local dependency check exit code: $dependencyCheckExit"
+    Add-Content -LiteralPath $LogFile -Value ($dependencyCheckOutput | Out-String)
 
     if ($dependencyCheckExit -eq 0) {
         Write-Host "Backend dependencies already satisfy requirements; skipping pip downloads." -ForegroundColor Green
     }
     else {
-        Write-Host "Some backend dependencies are missing or outdated; installing only what is required." -ForegroundColor Yellow
+        Write-Host "Some backend dependencies are missing or outdated; installing required packages." -ForegroundColor Yellow
 
-        Write-Host "Upgrading pip from the official PyPI index..." -ForegroundColor Cyan
-        & $VenvPython -m pip install --disable-pip-version-check --retries 5 --timeout 60 `
-            --index-url "https://pypi.org/simple" --upgrade pip
-        $pipUpgradeExit = $LASTEXITCODE
-        if ($pipUpgradeExit -ne 0) {
-            Write-Host "Official PyPI pip upgrade failed. Retrying with the Aliyun mirror..." -ForegroundColor Yellow
-            & $VenvPython -m pip install --disable-pip-version-check --retries 5 --timeout 60 `
-                --index-url "https://mirrors.aliyun.com/pypi/simple" --upgrade pip
-            $pipUpgradeExit = $LASTEXITCODE
-        }
-        if ($pipUpgradeExit -ne 0) {
-            Stop-Setup "Could not upgrade pip from either the official PyPI index or the Aliyun fallback."
+        function Invoke-PipLogged {
+            param(
+                [string]$Label,
+                [string[]]$Arguments
+            )
+
+            Write-Host ""
+            Write-Host $Label -ForegroundColor Cyan
+
+            Add-Content -LiteralPath $LogFile -Value ""
+            Add-Content -LiteralPath $LogFile -Value "========== $Label =========="
+
+            $output = & $VenvPython -m pip @Arguments 2>&1
+            $exitCode = $LASTEXITCODE
+
+            foreach ($line in $output) {
+                Write-Host $line
+            }
+
+            Add-Content -LiteralPath $LogFile -Value ($output | Out-String)
+            Add-Content -LiteralPath $LogFile -Value "Exit code: $exitCode"
+
+            return [int]$exitCode
         }
 
-        Write-Host "Trying the official PyPI package index first..." -ForegroundColor Cyan
-        & $VenvPython -m pip install --disable-pip-version-check --retries 5 --timeout 60 `
-            --index-url "https://pypi.org/simple" -r $Requirements
-        $pipInstallExit = $LASTEXITCODE
+        $commonPipOptions = @(
+            "--disable-pip-version-check",
+            "--retries", "5",
+            "--timeout", "60"
+        )
+
+        $pipUpgradeExit = Invoke-PipLogged `
+            -Label "Upgrading pip from official PyPI" `
+            -Arguments ($commonPipOptions + @(
+                "--index-url", "https://pypi.org/simple",
+                "--upgrade", "pip"
+            ))
+
+        if ($pipUpgradeExit -ne 0) {
+            Write-Host "Official PyPI pip upgrade failed. Trying Aliyun..." -ForegroundColor Yellow
+
+            $pipUpgradeExit = Invoke-PipLogged `
+                -Label "Upgrading pip from Aliyun fallback" `
+                -Arguments ($commonPipOptions + @(
+                    "--index-url", "https://mirrors.aliyun.com/pypi/simple",
+                    "--upgrade", "pip"
+                ))
+        }
+
+        if ($pipUpgradeExit -ne 0) {
+            Stop-Setup "Pip upgrade failed on both indexes. Check setup.log for the complete errors."
+        }
+
+        $pipInstallExit = Invoke-PipLogged `
+            -Label "Installing backend requirements from official PyPI" `
+            -Arguments ($commonPipOptions + @(
+                "--index-url", "https://pypi.org/simple",
+                "-r", $Requirements
+            ))
 
         if ($pipInstallExit -ne 0) {
-            Write-Host "Official PyPI did not complete successfully. Retrying with the Aliyun PyPI mirror..." -ForegroundColor Yellow
-            & $VenvPython -m pip install --disable-pip-version-check --retries 5 --timeout 60 `
-                --index-url "https://mirrors.aliyun.com/pypi/simple" -r $Requirements
-            $pipInstallExit = $LASTEXITCODE
+            Write-Host "Official PyPI installation failed. Trying Aliyun..." -ForegroundColor Yellow
+
+            $pipInstallExit = Invoke-PipLogged `
+                -Label "Installing backend requirements from Aliyun fallback" `
+                -Arguments ($commonPipOptions + @(
+                    "--index-url", "https://mirrors.aliyun.com/pypi/simple",
+                    "-r", $Requirements
+                ))
         }
 
         if ($pipInstallExit -ne 0) {
-            Stop-Setup "Backend dependency installation failed on both official PyPI and the Aliyun fallback."
+            Stop-Setup "Backend dependency installation failed on both indexes. Complete diagnostics are available in setup.log."
         }
     }
 
+    Write-Step "Validating backend dependencies"
     & $VenvPython -m pip check
+
     if ($LASTEXITCODE -ne 0) {
-        Stop-Setup "Backend dependency validation failed."
+        Stop-Setup "Backend dependency validation failed. Check setup.log."
     }
 
     Write-Step "Preparing frontend production build"
@@ -1380,7 +1586,7 @@ try {
         Write-Host "Source: official Sherpa-ONNX GitHub release"
 
         if (-not (Test-Path -LiteralPath $Archive -PathType Leaf)) {
-            Download-WithProgress -Url $ModelUrl -Destination $Archive `
+             Download-LargeFileWithAria2 -Url $ModelUrl -Destination $Archive `
                 -DisplayName "Sherpa-ONNX ASR model" -TimeoutSeconds 1800
         }
         else {
@@ -1439,7 +1645,7 @@ try {
             }
         }
 
-        # Reject absolute paths, drive-qualified paths, and parent-directory hops.
+               # Reject unsafe paths and Windows-incompatible archive entry names.
         foreach ($archiveEntry in $archiveEntries) {
             $entryPath = ([string]$archiveEntry).Trim().Replace('\', '/')
 
@@ -1447,10 +1653,30 @@ try {
                 $entryPath = $entryPath.Substring(2)
             }
 
-            if ($entryPath -match '(^/|^[A-Za-z]:|(^|/)\.\.(/|$))') {
+            $entryPath = $entryPath.TrimEnd('/')
+            $pathParts = $entryPath.Split('/')
+
+            $unsafePath = (
+                [string]::IsNullOrWhiteSpace($entryPath) -or
+                $entryPath.StartsWith('/') -or
+                $entryPath -match '^[A-Za-z]:' -or
+                $entryPath -match '(^|/)\.\.(/|$)' -or
+                $entryPath -match '[\x00-\x1F<>:"|?*]'
+            )
+
+            foreach ($pathPart in $pathParts) {
+                if ([string]::IsNullOrWhiteSpace($pathPart) -or
+                    $pathPart -match '[ .]$' -or
+                    $pathPart -match '^(?i:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\..*)?$') {
+                    $unsafePath = $true
+                    break
+                }
+            }
+
+            if ($unsafePath) {
                 $unsafeArchive = "$Archive.unsafe-$([guid]::NewGuid().ToString('N'))"
                 Move-Item -LiteralPath $Archive -Destination $unsafeArchive
-                Stop-Setup "ASR model archive contains an unsafe path. The archive was preserved as $unsafeArchive; extraction was not started."
+                Stop-Setup "ASR model archive contains a Windows-incompatible or unsafe path. The archive was preserved as $unsafeArchive; extraction was not started."
             }
         }
 
@@ -1514,7 +1740,16 @@ try {
         Stop-Setup "Could not locate the Windows Desktop folder."
     }
 
-    $ShortcutPath = Join-Path $Desktop "DaniClip Studio.lnk"
+          $ShortcutPath = Join-Path $Desktop "DaniClip Studio.lnk"
+
+    # Preserve any existing shortcut before creating a new one.
+    if (Test-Path -LiteralPath $ShortcutPath -PathType Leaf) {
+        $ShortcutBackupPath = "$ShortcutPath.previous-$(Get-Date -Format 'yyyyMMdd-HHmmss').lnk"
+
+        Move-Item -LiteralPath $ShortcutPath -Destination $ShortcutBackupPath -ErrorAction Stop
+
+        Write-Host "Existing Desktop shortcut preserved: $ShortcutBackupPath" -ForegroundColor Yellow
+    }
 
     try {
         $Shell = New-Object -ComObject WScript.Shell

@@ -10,8 +10,8 @@ Windows 10 / Windows 11 (64-bit)
 ----------------------------------------
 1. Open the DaniClip Studio folder.
 2. Double-click setup.bat.
-3. Setup will download and install the
-   required software and dependencies.
+3. Setup downloads and installs the required
+   runtimes, software and dependencies.
 4. Wait until installation finishes.
 5. A DaniClip Studio shortcut will be
    created on your Windows Desktop.
@@ -41,18 +41,20 @@ http://127.0.0.1:8000
 ----------------------------------------
 - Windows 10 or Windows 11 (64-bit)
 - Active internet connection during setup
-- Windows Package Manager (winget)
-- Microsoft App Installer
+- Sufficient free disk space for runtimes,
+  dependencies and the speech recognition model
 
 Setup installs/configures:
 
-- Python 3.11
+- Portable Python 3.11
 - FFmpeg and FFprobe
-- Node.js and npm
+- Portable Node.js and npm
 - Python backend dependencies
 - Frontend dependencies
 - Frontend production build
 - Required speech recognition model
+
+Windows Package Manager (winget) is not required.
 
 
 4. DATA STORAGE
@@ -103,8 +105,31 @@ Application address:
 http://127.0.0.1:8000
 
 
-8. SUPPORT
+8. THIRD-PARTY SOFTWARE NOTICES
+----------------------------------------
+DaniClip Studio uses third-party software
+and dependencies.
+
+aria2 download utility:
+
+- Version: 1.37.0
+- License: GNU GPL-2.0-or-later
+- Official source code:
+  https://github.com/aria2/aria2
+- License text:
+  https://github.com/aria2/aria2/blob/master/COPYING
+
+aria2 is downloaded separately by the installer
+from its official GitHub release and is not
+bundled in the DaniClip Studio source ZIP.
+
+Third-party software remains subject to
+its respective license terms.
+
+
+9. SUPPORT
 ----------------------------------------
 DaniClip Studio
 
-Developed by M.Danish AI Automation & Software Engineer.
+Developed by M.Danish
+AI Automation & Software Engineer.
