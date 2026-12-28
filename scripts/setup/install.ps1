@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
     [string]$InstallRoot
 )
@@ -349,7 +349,12 @@ function Install-PortablePython {
             Stop-Setup "Runtime\Python311 is missing pip or pip failed validation. Existing files have been preserved."
         }
 
-        Write-Host "Existing portable Python: $existingVersion"
+        $existingArchitecture = (& $existingPython -c "import struct; print(struct.calcsize('P') * 8)" 2>$null | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or $existingArchitecture -ne '64') {
+            Stop-Setup "Runtime\Python311 is not a working 64-bit Python installation. Existing files have been preserved."
+        }
+
+        Write-Host "Existing portable Python: $existingVersion (64-bit)"
         return
     }
 
@@ -383,6 +388,11 @@ function Install-PortablePython {
         Stop-Setup "Downloaded Python archive does not have a working pip module."
     }
 
+    $extractedArchitecture = (& $extractedPython -c "import struct; print(struct.calcsize('P') * 8)" 2>$null | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $extractedArchitecture -ne '64') {
+        Stop-Setup "Downloaded Python archive did not pass 64-bit architecture validation."
+    }
+
     & $extractedPython -m venv (Join-Path $work "venv-test")
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $work "venv-test\Scripts\python.exe"))) {
         Stop-Setup "Downloaded Python failed virtual-environment validation."
@@ -410,17 +420,17 @@ function Install-PortableNode {
             Stop-Setup "Runtime\node already exists but is incomplete. It has been preserved."
         }
 
-        & $existingNode --version *> $null
-        if ($LASTEXITCODE -ne 0) {
-            Stop-Setup "Existing Runtime\node failed validation. It has been preserved."
+        $existingNodeVersion = (& $existingNode --version 2>&1 | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or $existingNodeVersion -ne 'v24.24.0') {
+            Stop-Setup "Existing Runtime\node is not the required Node.js v24.24.0. It has been preserved."
         }
 
-        & $existingNpm --version *> $null
-        if ($LASTEXITCODE -ne 0) {
-            Stop-Setup "Existing Runtime\node npm failed validation. It has been preserved."
+        $existingNpmVersion = (& $existingNpm --version 2>&1 | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or $existingNpmVersion -notmatch '^11\.') {
+            Stop-Setup "Existing Runtime\node npm is not a working npm 11 installation. It has been preserved."
         }
 
-        Write-Host "Existing portable Node: $(& $existingNode --version); npm: $(& $existingNpm --version)"
+        Write-Host "Existing portable Node: $existingNodeVersion; npm: $existingNpmVersion"
         return
     }
 
@@ -444,6 +454,17 @@ function Install-PortableNode {
         Stop-Setup "Node.js archive did not contain the expected node.exe and npm.cmd files."
     }
 
+    $stagedNode = Join-Path $extracted.FullName 'node.exe'
+    $stagedNpm = Join-Path $extracted.FullName 'npm.cmd'
+    $stagedNodeVersion = (& $stagedNode --version 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $stagedNodeVersion -ne 'v24.24.0') {
+        Stop-Setup "Extracted portable Node.js failed version validation."
+    }
+    $stagedNpmVersion = (& $stagedNpm --version 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $stagedNpmVersion -notmatch '^11\.') {
+        Stop-Setup "Extracted portable npm failed version validation."
+    }
+
     if (Test-Path -LiteralPath $NodeRoot) {
         Stop-Setup "Runtime\node appeared during installation. No existing files were overwritten."
     }
@@ -455,9 +476,12 @@ function Install-PortableNode {
     }
 
     $nodeVersion = & (Join-Path $NodeRoot "node.exe") --version
-    $npmVersion = & (Join-Path $NodeRoot "npm.cmd") --version
     if ($LASTEXITCODE -ne 0 -or $nodeVersion -ne "v24.24.0") {
         Stop-Setup "Installed portable Node.js failed version validation."
+    }
+    $npmVersion = (& (Join-Path $NodeRoot "npm.cmd") --version 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $npmVersion -notmatch '^11\.') {
+        Stop-Setup "Installed portable npm failed version validation."
     }
 
     Write-Host "Portable Node installed: $nodeVersion; npm: $npmVersion" -ForegroundColor Green
@@ -493,19 +517,16 @@ function Install-PortableFfmpeg {
     $archive = Join-Path $DownloadCache "ffmpeg-release-essentials.zip"
     $checksumFile = Join-Path $DownloadCache "ffmpeg-release-essentials.sha256"
 
-    Download-WithProgress -Url $FfmpegArchiveUrl -Destination $archive `
-        -DisplayName "FFmpeg 9.1 Essentials archive" -TimeoutSeconds 1800
-
-    # Gyan's release archive is rolling; fetch its current checksum for this exact download.
+    # Gyan's FFmpeg URL is rolling. Fetch the current checksum first so a cached
+    # archive from an older release is never compared to a newer checksum blindly.
     if (Test-Path -LiteralPath $checksumFile -PathType Leaf) {
         Remove-Item -LiteralPath $checksumFile -Force
     }
     Download-WithProgress -Url $FfmpegChecksumUrl -Destination $checksumFile `
         -DisplayName "FFmpeg SHA-256 checksum" -TimeoutSeconds 60
 
-    if (-not (Test-Path -LiteralPath $archive -PathType Leaf) -or
-        -not (Test-Path -LiteralPath $checksumFile -PathType Leaf)) {
-        Stop-Setup "FFmpeg archive or checksum download failed. Temporary files have been preserved."
+    if (-not (Test-Path -LiteralPath $checksumFile -PathType Leaf)) {
+        Stop-Setup "FFmpeg checksum download failed. Temporary files have been preserved."
     }
 
     $checksumText = Get-Content -LiteralPath $checksumFile -Raw
@@ -514,11 +535,37 @@ function Install-PortableFfmpeg {
         Stop-Setup "Could not read the official FFmpeg SHA-256 checksum."
     }
 
+    $archiveIsValid = $false
+    if (Test-Path -LiteralPath $archive -PathType Leaf) {
+        $archiveIsValid = ((Get-ArchiveSha256 -Path $archive) -eq $expectedHash)
+        if (-not $archiveIsValid) {
+            $staleArchive = "$archive.stale-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+            Move-Item -LiteralPath $archive -Destination $staleArchive
+            Write-Host "Cached FFmpeg archive belongs to a different release; preserved as $staleArchive" -ForegroundColor Yellow
+        }
+    }
+
+    if (-not $archiveIsValid) {
+        # The URL is rolling, so a partial file may belong to an older release.
+        # Do not append bytes from two different FFmpeg releases.
+        if (Test-Path -LiteralPath "$archive.part" -PathType Leaf) {
+            $stalePartial = "$archive.part.stale-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+            Move-Item -LiteralPath "$archive.part" -Destination $stalePartial
+            Write-Host "Preserved an old partial FFmpeg download as $stalePartial" -ForegroundColor Yellow
+        }
+        Download-WithProgress -Url $FfmpegArchiveUrl -Destination $archive `
+            -DisplayName "FFmpeg essentials archive" -TimeoutSeconds 1800
+    }
+
+    if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
+        Stop-Setup "FFmpeg archive download failed. Temporary files have been preserved."
+    }
+
     $actualHash = Get-ArchiveSha256 -Path $archive
     if ($actualHash -ne $expectedHash) {
         $badArchive = "$archive.invalid-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
         Move-Item -LiteralPath $archive -Destination $badArchive
-        Stop-Setup "FFmpeg SHA-256 verification failed. The archive was preserved as $badArchive."
+        Stop-Setup "FFmpeg SHA-256 verification failed. The downloaded archive was preserved as $badArchive. Retry setup to download the current release again."
     }
 
     Write-Step "Extracting FFmpeg and FFprobe"
@@ -536,20 +583,28 @@ function Install-PortableFfmpeg {
         Stop-Setup "FFmpeg archive did not contain ffprobe.exe beside ffmpeg.exe."
     }
 
-    $destinationBin = Join-Path $FfmpegRoot "bin"
+    # Build and validate FFmpeg in the temporary work folder first. Only move
+    # the complete validated runtime into Runtime\ffmpeg at the end.
+    $stagedFfmpegRoot = Join-Path $work 'ffmpeg-stage'
+    $destinationBin = Join-Path $stagedFfmpegRoot 'bin'
     New-Item -ItemType Directory -Path $destinationBin -Force | Out-Null
     Copy-Item -LiteralPath $extractedFfmpeg.FullName -Destination (Join-Path $destinationBin "ffmpeg.exe")
     Copy-Item -LiteralPath $sourceProbe -Destination (Join-Path $destinationBin "ffprobe.exe")
 
     & (Join-Path $destinationBin "ffmpeg.exe") -version *> $null
     if ($LASTEXITCODE -ne 0) {
-        Stop-Setup "Installed FFmpeg failed validation."
+        Stop-Setup "Staged FFmpeg failed validation. Temporary files have been preserved."
     }
 
     & (Join-Path $destinationBin "ffprobe.exe") -version *> $null
     if ($LASTEXITCODE -ne 0) {
-        Stop-Setup "Installed FFprobe failed validation."
+        Stop-Setup "Staged FFprobe failed validation. Temporary files have been preserved."
     }
+
+    if (Test-Path -LiteralPath $FfmpegRoot) {
+        Stop-Setup "Runtime\ffmpeg appeared during installation. No existing files were overwritten."
+    }
+    Move-Item -LiteralPath $stagedFfmpegRoot -Destination $FfmpegRoot
 
     Remove-Item -LiteralPath $work -Recurse -Force
     if (Test-Path -LiteralPath $archive -PathType Leaf) {
@@ -790,43 +845,73 @@ try {
     $ffprobe = $null
 
     # Python: reuse a working system Python 3.11 installation first.
+    # Windows 10 may expose the Microsoft Store execution alias as python.exe.
+    # Never invoke that alias; skip it and continue to the portable fallback.
     $pythonCommand = Get-Command "python.exe" -CommandType Application -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -notmatch '(?i)\\Microsoft\\WindowsApps\\' } |
         Select-Object -First 1
+
     if ($pythonCommand) {
         $candidatePython = $pythonCommand.Path
-        $candidateVersion = & $candidatePython --version 2>&1
-        $candidateExit = $LASTEXITCODE
-        if ($candidateExit -eq 0 -and $candidateVersion -match "^Python 3\.11\.") {
-            & $candidatePython -m pip --version *> $null
-            $pipExit = $LASTEXITCODE
+        try {
+            $candidateVersion = (& $candidatePython --version 2>&1 | Out-String).Trim()
+            $candidateExit = $LASTEXITCODE
+        }
+        catch {
+            $candidateVersion = $_.Exception.Message
+            $candidateExit = 1
+        }
+
+        if ($candidateExit -eq 0 -and $candidateVersion -match '^Python 3\.11\.') {
+            try {
+                $pipOutput = & $candidatePython -m pip --version *> $null
+                $pipExit = $LASTEXITCODE
+            }
+            catch { $pipExit = 1 }
 
             if ($pipExit -eq 0) {
                 $venvProbe = Join-Path $env:TEMP ("daniclip-python-venv-test-" + [guid]::NewGuid().ToString("N"))
-                & $candidatePython -m venv $venvProbe *> $null
-                $venvProbeExit = $LASTEXITCODE
+                try {
+                    & $candidatePython -m venv $venvProbe *> $null
+                    $venvProbeExit = $LASTEXITCODE
+                }
+                catch { $venvProbeExit = 1 }
+
                 $venvProbePython = Join-Path $venvProbe "Scripts\python.exe"
                 $venvProbeRunExit = 1
                 if ($venvProbeExit -eq 0 -and (Test-Path -LiteralPath $venvProbePython -PathType Leaf)) {
-                    & $venvProbePython --version *> $null
-                    $venvProbeRunExit = $LASTEXITCODE
+                    try {
+                        & $venvProbePython --version *> $null
+                        $venvProbeRunExit = $LASTEXITCODE
+                    }
+                    catch { $venvProbeRunExit = 1 }
                 }
 
                 if ($venvProbeExit -eq 0 -and $venvProbeRunExit -eq 0 -and
                     (Test-Path -LiteralPath $venvProbePython -PathType Leaf)) {
-                    $python = $candidatePython
-                    $pythonBasePrefix = (& $python -c "import sys; print(sys.base_prefix)" 2>$null).Trim()
-                    $basePrefixExit = $LASTEXITCODE
-                    if ($basePrefixExit -ne 0 -or [string]::IsNullOrWhiteSpace($pythonBasePrefix)) {
-                        $python = $null
-                        $pythonBasePrefix = $null
-                        Write-Host "System Python base-prefix validation failed. Portable fallback will be used." -ForegroundColor Yellow
+                    try {
+                        $pythonBasePrefix = (& $candidatePython -c "import sys; print(sys.base_prefix)" 2>$null | Out-String).Trim()
+                        $basePrefixExit = $LASTEXITCODE
+                        $is64BitPython = (& $candidatePython -c "import struct; print(struct.calcsize('P') * 8)" 2>$null | Out-String).Trim()
+                        $architectureExit = $LASTEXITCODE
+                    }
+                    catch {
+                        $basePrefixExit = 1
+                        $architectureExit = 1
+                    }
+
+                    if ($basePrefixExit -eq 0 -and $architectureExit -eq 0 -and
+                        -not [string]::IsNullOrWhiteSpace($pythonBasePrefix) -and $is64BitPython -eq '64') {
+                        $python = $candidatePython
+                        Write-Host "System Python is ready: $candidateVersion ($python)" -ForegroundColor Green
                     }
                     else {
-                        Write-Host "System Python is ready: $candidateVersion ($python)" -ForegroundColor Green
+                        $pythonBasePrefix = $null
+                        Write-Host "System Python failed base-prefix or 64-bit validation. Portable fallback will be used." -ForegroundColor Yellow
                     }
                 }
                 else {
-                    Write-Host "System Python was found, but its venv support failed validation. Portable fallback will be used if needed." -ForegroundColor Yellow
+                    Write-Host "System Python was found, but its venv support failed validation. Portable fallback will be used." -ForegroundColor Yellow
                 }
 
                 if (Test-Path -LiteralPath $venvProbe) {
@@ -834,12 +919,15 @@ try {
                 }
             }
             else {
-                Write-Host "System Python was found, but pip is not working. Portable fallback will be used if needed." -ForegroundColor Yellow
+                Write-Host "System Python was found, but pip is not working. Portable fallback will be used." -ForegroundColor Yellow
             }
         }
         else {
-            Write-Host "System Python is not Python 3.11. Portable fallback will be used if needed." -ForegroundColor Yellow
+            Write-Host "System Python is not a working Python 3.11 installation. Portable fallback will be used." -ForegroundColor Yellow
         }
+    }
+    else {
+        Write-Host "No usable system Python command found (Microsoft Store aliases are ignored)." -ForegroundColor Yellow
     }
 
     if (-not $python) {
@@ -850,15 +938,20 @@ try {
         if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
             Stop-Setup "Portable Python installation did not produce python.exe."
         }
-        $pythonBasePrefix = (& $python -c "import sys; print(sys.base_prefix)" 2>$null).Trim()
-        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($pythonBasePrefix)) {
+        try {
+            $pythonBasePrefix = (& $python -c "import sys; print(sys.base_prefix)" 2>$null | Out-String).Trim()
+            $basePrefixExit = $LASTEXITCODE
+        }
+        catch { $basePrefixExit = 1 }
+        if ($basePrefixExit -ne 0 -or [string]::IsNullOrWhiteSpace($pythonBasePrefix)) {
             Stop-Setup "Could not determine the selected Python base prefix."
         }
         Write-Host "Using portable Python: $(& $python --version)" -ForegroundColor Green
     }
 
-    # Node.js and npm: both must be present and functional before reusing system installs.
+    # Node.js and npm: invalid commands must never prevent portable fallback.
     $nodeCommand = Get-Command "node.exe" -CommandType Application -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -notmatch '(?i)\\Microsoft\\WindowsApps\\' } |
         Select-Object -First 1
     $npmCommand = Get-Command "npm.cmd" -CommandType Application -ErrorAction SilentlyContinue |
         Select-Object -First 1
@@ -866,14 +959,23 @@ try {
     if ($nodeCommand -and $npmCommand) {
         $candidateNode = $nodeCommand.Path
         $candidateNpm = $npmCommand.Path
-        $candidateNodeVersion = & $candidateNode --version 2>&1
-        $nodeExit = $LASTEXITCODE
-        $candidateNpmVersion = & $candidateNpm --version 2>&1
-        $npmExit = $LASTEXITCODE
+        try {
+            $candidateNodeVersion = (& $candidateNode --version 2>&1 | Out-String).Trim()
+            $nodeExit = $LASTEXITCODE
+        }
+        catch { $candidateNodeVersion = ''; $nodeExit = 1 }
+        try {
+            $candidateNpmVersion = (& $candidateNpm --version 2>&1 | Out-String).Trim()
+            $npmExit = $LASTEXITCODE
+        }
+        catch { $candidateNpmVersion = ''; $npmExit = 1 }
 
+        $nodeDirectory = [System.IO.Path]::GetDirectoryName($candidateNode)
+        $npmDirectory = [System.IO.Path]::GetDirectoryName($candidateNpm)
         if ($nodeExit -eq 0 -and $npmExit -eq 0 -and
-            $candidateNodeVersion -match "^v24\." -and
-            $candidateNpmVersion -match "^\d+\.") {
+            $candidateNodeVersion -match '^v24\.' -and
+            $candidateNpmVersion -match '^11\.' -and
+            $nodeDirectory -ieq $npmDirectory) {
             $node = $candidateNode
             $npm = $candidateNpm
             Write-Host "System Node.js is ready: $candidateNodeVersion; npm: $candidateNpmVersion" -ForegroundColor Green
@@ -895,7 +997,7 @@ try {
         }
     }
 
-    # FFmpeg and FFprobe are validated independently as a pair.
+    # FFmpeg and FFprobe are validated as a pair; a broken system binary falls back.
     $ffmpegCommand = Get-Command "ffmpeg.exe" -CommandType Application -ErrorAction SilentlyContinue |
         Select-Object -First 1
     $ffprobeCommand = Get-Command "ffprobe.exe" -CommandType Application -ErrorAction SilentlyContinue |
@@ -904,10 +1006,16 @@ try {
     if ($ffmpegCommand -and $ffprobeCommand) {
         $candidateFfmpeg = $ffmpegCommand.Path
         $candidateFfprobe = $ffprobeCommand.Path
-        & $candidateFfmpeg -version *> $null
-        $ffmpegExit = $LASTEXITCODE
-        & $candidateFfprobe -version *> $null
-        $ffprobeExit = $LASTEXITCODE
+        try {
+            & $candidateFfmpeg -version *> $null
+            $ffmpegExit = $LASTEXITCODE
+        }
+        catch { $ffmpegExit = 1 }
+        try {
+            & $candidateFfprobe -version *> $null
+            $ffprobeExit = $LASTEXITCODE
+        }
+        catch { $ffprobeExit = 1 }
 
         if ($ffmpegExit -eq 0 -and $ffprobeExit -eq 0) {
             $ffmpeg = $candidateFfmpeg
@@ -1056,9 +1164,18 @@ try {
     else {
         Write-Host "Some backend dependencies are missing or outdated; installing only what is required." -ForegroundColor Yellow
 
-        & $VenvPython -m pip install --upgrade pip
-        if ($LASTEXITCODE -ne 0) {
-            Stop-Setup "Could not upgrade pip."
+        Write-Host "Upgrading pip from the official PyPI index..." -ForegroundColor Cyan
+        & $VenvPython -m pip install --disable-pip-version-check --retries 5 --timeout 60 `
+            --index-url "https://pypi.org/simple" --upgrade pip
+        $pipUpgradeExit = $LASTEXITCODE
+        if ($pipUpgradeExit -ne 0) {
+            Write-Host "Official PyPI pip upgrade failed. Retrying with the Aliyun mirror..." -ForegroundColor Yellow
+            & $VenvPython -m pip install --disable-pip-version-check --retries 5 --timeout 60 `
+                --index-url "https://mirrors.aliyun.com/pypi/simple" --upgrade pip
+            $pipUpgradeExit = $LASTEXITCODE
+        }
+        if ($pipUpgradeExit -ne 0) {
+            Stop-Setup "Could not upgrade pip from either the official PyPI index or the Aliyun fallback."
         }
 
         Write-Host "Trying the official PyPI package index first..." -ForegroundColor Cyan
