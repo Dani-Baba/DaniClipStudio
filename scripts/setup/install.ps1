@@ -426,6 +426,9 @@ try {
         $modelFolder = $tokensFile.Directory.FullName
         if (-not (Test-Model $modelFolder)) { Stop-Setup "Extracted Parakeet model failed validation." }
         Move-Item -LiteralPath $modelFolder -Destination $Model
+        Write-Log "Applying Parakeet model permissions..." "Cyan"
+        & icacls.exe $Model /reset /T /C /Q
+        if ($LASTEXITCODE -ne 0) { Stop-Setup "Could not apply Parakeet model permissions." }
         Remove-Item $modelTemp -Recurse -Force
         Remove-Item $modelArchive -Force
         Write-Log "Parakeet model installed and validated." "Green"
