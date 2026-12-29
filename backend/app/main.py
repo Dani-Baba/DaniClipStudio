@@ -1,6 +1,7 @@
-﻿import asyncio
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
+import mimetypes
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse
@@ -327,6 +328,11 @@ def serve_frontend(full_path: str):
         )
 
     if requested_path.is_file():
-        return FileResponse(requested_path)
+        media_type, _ = mimetypes.guess_type(str(requested_path))
+        if requested_path.suffix.lower() == '.js':
+            media_type = 'application/javascript'
+        elif requested_path.suffix.lower() == '.css':
+            media_type = 'text/css'
+        return FileResponse(requested_path, media_type=media_type)
 
     return FileResponse(index_file)
